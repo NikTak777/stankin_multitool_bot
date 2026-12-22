@@ -11,6 +11,7 @@ from handlers.contest import contest_router
 from handlers.admin import admin_router
 from handlers.search_profile import search_router
 from handlers.friends import friends_router
+from handlers.schedule import schedule_router
 
 from utils.logger import write_user_log
 from utils import set_user_birthdate
@@ -52,6 +53,7 @@ dp.include_router(contest_router)
 dp.include_router(admin_router)
 dp.include_router(search_router)
 dp.include_router(friends_router)
+dp.include_router(schedule_router)
 
 
 async def main():
