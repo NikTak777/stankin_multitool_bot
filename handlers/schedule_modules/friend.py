@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 import pytz
 
-from handlers.schedule import show_schedule_for_date
+
 
 tz_moscow = pytz.timezone("Europe/Moscow")
 
@@ -20,12 +20,6 @@ async def show_friend_schedule(callback: CallbackQuery):
 
     today = datetime.now(tz=tz_moscow)
 
-    await show_schedule_for_date(
-        user_id=callback.from_user.id,
-        user_fullname=callback.from_user.full_name,
-        target_date=today,
-        callback=callback,
-        friend_id=fid
-    )
+
 
     await callback.answer()

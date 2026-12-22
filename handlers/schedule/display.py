@@ -1,5 +1,13 @@
-class ScheduleUserInfo:
-    user_id: int
+from dataclasses import dataclass
+from aiogram.types import Message
 
-async def display_schedule():
-    print("Вывод расписания!")
+@dataclass
+class ScheduleUserInfo:
+    message: Message
+    is_callback: bool
+
+async def display_schedule(sui: ScheduleUserInfo):
+    if sui.is_callback:
+        await sui.message.edit_text("Аллилуйя! Сообщение отредактировано")
+    else:
+        await sui.message.answer("Аллилуйя! Сообщение отправлено")
