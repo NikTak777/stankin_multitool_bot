@@ -31,3 +31,11 @@ async def get_friend_schedule(user_id: int, target_date: date, friend_id: int):
     group, subgroup = user_info["user_group"], user_info["user_subgroup"]
 
     return f"Расписание друга для группы {group} подгруппы {subgroup} на дату {target_date}!"
+
+
+async def get_group_schedule():
+    pass
+
+
+async def get_professor_schedule():
+    pass
