@@ -7,8 +7,7 @@ def get_start_inline_keyboard(
         is_bot_admin: bool = False
 ) -> InlineKeyboardMarkup:
     keyboard = [
-        [InlineKeyboardButton(text="📅 Расписание", callback_data="schedule")],
-        [InlineKeyboardButton(text="📅 Тест расписания", callback_data="personal_schedule")],
+        [InlineKeyboardButton(text="📅 Расписание", callback_data="personal_schedule")],
         [InlineKeyboardButton(text="👨‍🏫 Расписание преподавателя", callback_data="professor_schedule_open")],
         [InlineKeyboardButton(text="👤 Профиль", callback_data="info")],
         [InlineKeyboardButton(text="🤝 Друзья", callback_data="friends_menu")],

@@ -19,4 +19,5 @@ class ScheduleContext:
 
     friend_id: int | None = None
     group_name: str | None = None
+    subgroup: str | None = None
     professor_slug: str | None = None

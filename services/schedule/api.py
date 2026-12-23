@@ -1,3 +1,5 @@
+from datetime import date
+
 from config import SCHEDULE_API_BASE_URL
 
 
