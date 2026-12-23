@@ -33,7 +33,7 @@ def get_schedule_keyboard(
     start = start_date or today
 
     ref = {
-        ScheduleType.PERSONAL: None,
+        ScheduleType.PERSONAL: context.group_name,
         ScheduleType.FRIEND: str(context.friend_id),
         ScheduleType.GROUP: context.group_name,
         ScheduleType.PROFESSOR: context.professor_slug,

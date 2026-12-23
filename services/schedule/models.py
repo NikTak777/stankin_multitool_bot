@@ -11,7 +11,7 @@ class ScheduleType(StrEnum):
     PROFESSOR = "professor"
 
 
-@dataclass(frozen=True)
+@dataclass()
 class ScheduleContext:
     schedule_type: ScheduleType
     user_id: int
