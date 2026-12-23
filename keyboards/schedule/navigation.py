@@ -27,6 +27,21 @@ def get_schedule_keyboard(
     Создаёт универсальную клавиатуру расписания.
     Отображает шесть учебных дней.
     """
+    def add_button(text: str, offset: int | Literal["pick"],
+                   start: date, selected: bool = None):
+        builder.button(
+            text=text,
+            callback_data=ScheduleNav(
+                type=context.schedule_type,
+                ref=ref,
+                subgroup=context.subgroup,
+                start=start,
+                send=today.strftime("%Y%m%d"),
+                offset=offset
+            ),
+            style="success" if selected else None
+        )
+
     builder = InlineKeyboardBuilder()
 
     today = get_now_time().date()
@@ -48,42 +63,31 @@ def get_schedule_keyboard(
         selected = day == context.target_date
         text_on_button = f"{DAY_NAMES[day.weekday()]} ({day:%d.%m})"
 
-        clb = ScheduleNav(
-            type=context.schedule_type,
-            ref=ref,
-            subgroup=context.subgroup,
+        add_button(
+            text=text_on_button,
             start=start.strftime("%Y%m%d"),
-            send=today.strftime("%Y%m%d"),
-            offset=i
+            offset=i,
+            selected=selected
         )
 
-        if selected:
-            builder.button(text=text_on_button, callback_data=clb, style="success")
-        else:
-            builder.button(text=text_on_button, callback_data=clb)
-
-    prev_clb = ScheduleNav(
-        type=context.schedule_type,
-        ref=ref,
-        subgroup=context.subgroup,
+    add_button(
+        text="◀️ Назад",
         start=(start - timedelta(weeks=1)).strftime("%Y%m%d"),
-        send=today.strftime("%Y%m%d"),
-        offset=0
+        offset=0,
+        selected=False
     )
 
-    next_clb = ScheduleNav(
-        type=context.schedule_type,
-        ref=ref,
-        subgroup=context.subgroup,
+    add_button(
+        text="▶️ Вперёд",
         start=(start + timedelta(weeks=1)).strftime("%Y%m%d"),
-        send=today.strftime("%Y%m%d"),
-        offset=0
+        offset=0,
+        selected=False
     )
 
-    builder.button(text="◀️ Назад", callback_data=prev_clb)
-    builder.button(text="▶️ Вперёд", callback_data=next_clb)
+    builder.button(text="🔀 Другой день", callback_data="schedule_custom")
+    builder.button(text="👥 Чужая группа", callback_data="other_group")
 
     builder.button(text="⬅️ Назад в меню", callback_data="start")
 
-    builder.adjust(3, 3, 2, 1)
+    builder.adjust(3, 3, 2, 2, 1)
     return builder.as_markup()
