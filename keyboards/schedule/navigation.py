@@ -48,9 +48,9 @@ def get_schedule_keyboard(
     start = start_date or today
 
     ref = {
-        ScheduleType.PERSONAL: context.group_name,
+        ScheduleType.PERSONAL: context.group,
         ScheduleType.FRIEND: str(context.friend_id),
-        ScheduleType.GROUP: context.group_name,
+        ScheduleType.GROUP: context.group,
         ScheduleType.PROFESSOR: context.professor_slug,
     }[context.schedule_type]
 
@@ -85,7 +85,7 @@ def get_schedule_keyboard(
     )
 
     builder.button(text="🔀 Другой день", callback_data="schedule_custom")
-    builder.button(text="👥 Чужая группа", callback_data="other_group")
+    builder.button(text="👥 Чужая группа", callback_data="group_schedule")
 
     builder.button(text="⬅️ Назад в меню", callback_data="start")
 

@@ -16,7 +16,7 @@ async def group_schedule_callback(clb: CallbackQuery):
             schedule_type=ScheduleType.GROUP,
             user_id=clb.from_user.id,
             target_date=get_now_time().date(),
-            group_name="ИДБ-23-10"
+            group="ИДБ-23-10"
         ),
         start_date=get_now_time().date()
     )

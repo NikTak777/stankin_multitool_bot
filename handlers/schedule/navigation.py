@@ -23,7 +23,7 @@ async def navigation_schedule_callback(
         schedule_type=callback_data.type,
         user_id=clb.from_user.id,
         target_date=date.fromisoformat(callback_data.start) + timedelta(days=callback_data.offset),
-        group_name=callback_data.ref
+        group=callback_data.ref
     )
 
     await display_schedule(

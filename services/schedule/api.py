@@ -1,19 +1,26 @@
+import asyncio
+import json
+import aiohttp
+
 from datetime import date
+from aiohttp import ClientTimeout
+from urllib.parse import quote
 
 from config import SCHEDULE_API_BASE_URL
 
 
 async def fetch_group_schedule(
-    group: str,
-    subgroup: str,
-    target_date: date
-):
+        group: str,
+        subgroup: str,
+        target_date: date
+) -> tuple[str | None, list[dict]]:
     """
     GET /schedule/{group}?subgroup=&day=&month=
     Возвращает (сообщение_об_ошибке_или_None, список_занятий).
     При успехе ошибка None; список может быть пустым.
     """
-    url = f"{SCHEDULE_API_BASE_URL}/schedule/{group}"
+    group_slug = quote(group, safe="")
+    url = f"{SCHEDULE_API_BASE_URL}/schedule/{group_slug}"
 
     timeout = ClientTimeout(total=20)
     try:

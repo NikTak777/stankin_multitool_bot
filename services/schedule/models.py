@@ -18,6 +18,6 @@ class ScheduleContext:
     target_date: date
 
     friend_id: int | None = None
-    group_name: str | None = None
+    group: str | None = None
     subgroup: str | None = None
     professor_slug: str | None = None

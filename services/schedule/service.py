@@ -15,17 +15,17 @@ async def get_schedule(context: ScheduleContext):
             return await get_friend_schedule(context.user_id, context.target_date, context.friend_id)
 
         case ScheduleType.GROUP:
-            return await get_group_schedule(context.group, context.target_date)
+            return await get_group_schedule(context)
 
         case ScheduleType.PROFESSOR:
             return await get_professor_schedule()
 
 async def get_personal_schedule(context: ScheduleContext):
-    if not (context.group_name and context.subgroup):
+    if not (context.group and context.subgroup):
         user_info = get_user_info(context.user_id)
-        context.group_name, context.subgroup = user_info["user_group"], user_info["user_subgroup"]
+        context.group, context.subgroup = user_info["user_group"], user_info["user_subgroup"]
 
-    return f"Твоё расписание для группы {context.group_name} подгруппы {context.subgroup} на дату {context.target_date}!"
+    return f"Твоё расписание для группы {context.group} подгруппы {context.subgroup} на дату {context.target_date}!"
 
 
 async def get_friend_schedule(user_id: int, target_date: date, friend_id: int):
@@ -35,11 +35,11 @@ async def get_friend_schedule(user_id: int, target_date: date, friend_id: int):
     return f"Расписание друга для группы {group} подгруппы {subgroup} на дату {target_date}!"
 
 
-async def get_group_schedule(group: str, target_date: date):
+async def get_group_schedule(context: ScheduleContext):
     return await fetch_group_schedule(
-        group=group,
-        subgroup="common",
-        target_date=target_date
+        group=context.group,
+        subgroup=context.subgroup or "Common",
+        target_date=context.target_date
     )
 
 
