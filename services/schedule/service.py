@@ -18,7 +18,7 @@ async def get_schedule(context: ScheduleContext) -> tuple[str | None, list[dict]
             return await get_group_schedule(context)
 
         case ScheduleType.PROFESSOR:
-            return await get_professor_schedule()
+            return await get_professor_schedule(context)
 
 async def get_personal_schedule(context: ScheduleContext):
     if not (context.group and context.subgroup):
@@ -43,5 +43,8 @@ async def get_group_schedule(context: ScheduleContext):
     )
 
 
-async def get_professor_schedule():
-    pass
+async def get_professor_schedule(context: ScheduleContext):
+    return await fetch_professor_schedule(
+        professor=context.professor_slug,
+        target_date=context.target_date
+    )
