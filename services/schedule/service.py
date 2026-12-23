@@ -2,19 +2,20 @@ from datetime import date
 
 from utils.database import get_user_info
 
-from .models import ScheduleType
+from .models import ScheduleType, ScheduleContext
+from .api import fetch_group_schedule
 
-async def get_schedule(schedule_type: ScheduleType, user_id: int, target_date: date, friend_id: int):
-    match schedule_type:
+async def get_schedule(context: ScheduleContext):
+    match context.schedule_type:
 
         case ScheduleType.PERSONAL:
-            return await get_personal_schedule(user_id, target_date)
+            return await get_personal_schedule(context.user_id, context.target_date)
 
         case ScheduleType.FRIEND:
-            return await get_friend_schedule(user_id, target_date, friend_id)
+            return await get_friend_schedule(context.user_id, context.target_date, context.friend_id)
 
         case ScheduleType.GROUP:
-            return await get_group_schedule()
+            return await get_group_schedule(context.group, context.target_date)
 
         case ScheduleType.PROFESSOR:
             return await get_professor_schedule()
@@ -33,8 +34,12 @@ async def get_friend_schedule(user_id: int, target_date: date, friend_id: int):
     return f"Расписание друга для группы {group} подгруппы {subgroup} на дату {target_date}!"
 
 
-async def get_group_schedule():
-    pass
+async def get_group_schedule(group: str, target_date: date):
+    return await fetch_group_schedule(
+        group=group,
+        subgroup="common",
+        target_date=target_date
+    )
 
 
 async def get_professor_schedule():
