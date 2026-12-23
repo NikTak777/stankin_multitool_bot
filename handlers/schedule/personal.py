@@ -10,10 +10,10 @@ from .display import display_schedule
 from services.schedule.models import ScheduleContext, ScheduleType
 from utils.time import get_now_time
 
-profile_router = Router()
+personal_router = Router()
 
 
-@profile_router.message(Command("schedule", "sch"))
+@personal_router.message(Command("schedule", "sch"))
 @private_only
 @ensure_user_in_db
 @sync_username
@@ -29,7 +29,7 @@ async def personal_schedule_message(msg: Message):
     )
 
 
-@profile_router.callback_query(F.data == "personal_schedule")
+@personal_router.callback_query(F.data == "personal_schedule")
 @private_only
 @ensure_user_in_db
 @sync_username
