@@ -12,9 +12,11 @@ class ScheduleType(StrEnum):
 
 
 @dataclass(frozen=True)
-class ScheduleUserInfo:
-    message: Message
-    user_id: int
-    is_callback: bool
+class ScheduleContext:
     schedule_type: ScheduleType
+    user_id: int
     target_date: date
+
+    friend_id: int | None = None
+    group_name: str | None = None
+    professor_slug: str | None = None
