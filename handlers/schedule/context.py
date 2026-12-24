@@ -22,14 +22,11 @@ def get_context_from_callback(
 
     match data.type:
 
-        case ScheduleType.PERSONAL | ScheduleType.GROUP:
+        case ScheduleType.PERSONAL | ScheduleType.GROUP | ScheduleType.FRIEND:
             context.group = data.ref
             context.subgroup = data.subgroup
 
         case ScheduleType.PROFESSOR:
             context.professor_slug = data.ref
-
-        case ScheduleType.FRIEND:
-            context.friend_id = int(data.ref)
 
     return context

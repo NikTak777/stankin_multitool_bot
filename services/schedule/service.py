@@ -14,10 +14,7 @@ async def get_schedule(context: ScheduleContext) -> tuple[str | None, list[dict]
         case ScheduleType.PERSONAL:
             return await get_personal_schedule(context)
 
-        case ScheduleType.FRIEND:
-            return await get_friend_schedule(context.user_id, context.target_date, context.friend_id)
-
-        case ScheduleType.GROUP:
+        case ScheduleType.FRIEND | ScheduleType.GROUP:
             return await get_group_schedule(context)
 
         case ScheduleType.PROFESSOR:

@@ -49,7 +49,7 @@ def get_schedule_keyboard(
 
     ref = {
         ScheduleType.PERSONAL: context.group,
-        ScheduleType.FRIEND: str(context.friend_id),
+        ScheduleType.FRIEND: context.group,
         ScheduleType.GROUP: context.group,
         ScheduleType.PROFESSOR: context.professor_slug,
     }[context.schedule_type]
@@ -103,7 +103,16 @@ def get_schedule_keyboard(
             callback_data="group_schedule"
         )
 
-    builder.button(text="⬅️ Назад в меню", callback_data="start")
+    if context.schedule_type == ScheduleType.FRIEND:
+        builder.button(
+            text="⬅️ К списку друзей",
+            callback_data="friends_edit_menu"
+        )
+    else:
+        builder.button(
+            text="⬅️ Назад в меню",
+            callback_data="start"
+        )
 
     builder.adjust(3, 3, 2, 2, 1)
     return builder.as_markup()
