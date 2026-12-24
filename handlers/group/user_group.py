@@ -63,11 +63,11 @@ async def user_code_group_input(clb: CallbackQuery, state: FSMContext):
 @user_group_router.callback_query(StateFilter(GroupSelectState.choosing_code), F.data.startswith("group_code_"))
 async def user_year_group_input(callback: CallbackQuery, state: FSMContext):
     selected_code = callback.data.split("_")[2]
-    await state.update_data(group_code=selected_code)
+    data = await state.update_data(group_code=selected_code)
 
     await callback.message.edit_text(
-        text="Выберите год поступления вашей группы",
-        reply_markup = await get_select_year_group_keyboard(selected_code, callback_target="info")
+        text="Выберите год поступления вашей группы:",
+        reply_markup = await get_select_year_group_keyboard(selected_code, callback_target=data["callback_target"])
     )
     await state.set_state(GroupSelectState.choosing_year)
 
@@ -76,12 +76,11 @@ async def user_year_group_input(callback: CallbackQuery, state: FSMContext):
 @user_group_router.callback_query(StateFilter(GroupSelectState.choosing_year), F.data.startswith("group_year_"))
 async def user_name_group_input(callback: CallbackQuery, state: FSMContext):
     selected_year = callback.data.split("_")[2]
-    await state.update_data(group_year=selected_year)
-    selected_code = (await state.get_data())["group_code"]
+    data = await state.update_data(group_year=selected_year)
 
     await callback.message.edit_text(
         text="Выберите вашу группу:",
-        reply_markup = await get_select_name_group_keyboard(selected_code, selected_year, callback_target="info")
+        reply_markup = await get_select_name_group_keyboard(data["group_code"], selected_year, callback_target=data["callback_target"])
     )
     await state.set_state(GroupSelectState.choosing_group)
 
@@ -148,6 +147,7 @@ async def process_subgroup_input(callback: CallbackQuery, state: FSMContext):
 @user_group_router.message(StateFilter(GroupSelectState.choosing_code))
 async def user_full_group_input(message: Message, state: FSMContext):
     selected_group = message.text.strip()
+    data = await state.get_data()
 
     if not is_valid_group_name(selected_group):
         await message.answer(
@@ -157,7 +157,7 @@ async def user_full_group_input(message: Message, state: FSMContext):
                 "   или\n"
                 "Введите в формате XXX-00-00 (например, ИДБ-23-10):"
             ),
-            reply_markup = await get_enter_code_group_keyboard()
+            reply_markup = await get_enter_code_group_keyboard(callback_target=data["callback_target"])
         )
         return
 

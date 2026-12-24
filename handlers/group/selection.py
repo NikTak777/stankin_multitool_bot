@@ -17,20 +17,23 @@ async def start_group_selection(
         purpose: GroupSelectionPurpose
 ) -> None:
 
+    callback_target = {
+        GroupSelectionPurpose.PROFILE: "info",
+        GroupSelectionPurpose.PERSONAL_SCHEDULE: "start",
+        GroupSelectionPurpose.GROUP_SCHEDULE: "personal_schedule"
+    }[purpose]
+
     await state.set_state(GroupSelectState.choosing_code)
-    await state.update_data(purpose=purpose)
+    await state.update_data(
+        purpose=purpose,
+        callback_target=callback_target
+    )
 
     text = (
         "Выберите код вашей группы\n"
         "или\n"
         "Введите номер вашей группы (например, ИДБ-23-10):"
     )
-
-    callback_target = {
-        GroupSelectionPurpose.PROFILE: "info",
-        GroupSelectionPurpose.PERSONAL_SCHEDULE: "start",
-        GroupSelectionPurpose.GROUP_SCHEDULE: "personal_schedule"
-    }[purpose]
 
     keyboard = await get_enter_code_group_keyboard(
         callback_target=callback_target
