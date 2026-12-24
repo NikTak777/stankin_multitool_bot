@@ -70,21 +70,27 @@ def get_schedule_keyboard(
             selected=selected
         )
 
+    selected_offset = (context.target_date - start).days
+
     add_button(
         text="◀️ Назад",
         start=(start - timedelta(weeks=1)).strftime("%Y%m%d"),
-        offset=0,
+        offset=selected_offset,
         selected=False
     )
 
     add_button(
         text="▶️ Вперёд",
         start=(start + timedelta(weeks=1)).strftime("%Y%m%d"),
-        offset=0,
+        offset=selected_offset,
         selected=False
     )
 
-    builder.button(text="🔀 Другой день", callback_data="schedule_custom")
+    add_button(
+        text="🔀 Другой день",
+        start=start.strftime("%Y%m%d"),
+        offset="pick"
+    )
 
     if context.schedule_type == ScheduleType.PROFESSOR:
         builder.button(

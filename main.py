@@ -6,7 +6,6 @@ from handlers import (start_menu, info, birthdate, group_registration, group_pan
                       user_nickname, update, statistics)
 from handlers.friends import friends_menu, friends_edit_menu, wishlist_suggestion
 
-from handlers.schedule_modules import other_group, friend
 from handlers.contest import contest_router
 from handlers.admin import admin_router
 from handlers.search_profile import search_router
@@ -45,8 +44,6 @@ dp.include_router(statistics.router)
 dp.include_router(friends_menu.router)
 dp.include_router(friends_edit_menu.router)
 dp.include_router(wishlist_suggestion.router)
-dp.include_router(other_group.router)
-dp.include_router(friend.router)
 dp.include_router(contest_router)
 dp.include_router(admin_router)
 dp.include_router(search_router)
