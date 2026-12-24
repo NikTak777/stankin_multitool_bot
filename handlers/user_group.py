@@ -4,7 +4,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import Message, CallbackQuery, ReplyKeyboardRemove
 
 from utils.logger import write_user_log
-from utils.group_utils import is_valid_group_name, is_group_file_exists, format_subgroup
+from utils.group_utils import is_valid_group_name, format_subgroup
 from utils.database import set_user_group_subgroup
 from states.group_state import GroupSelectState
 
@@ -16,6 +16,8 @@ from keyboards.group import (
     get_select_name_group_keyboard,
     get_select_subgroup_keyboard
 )
+
+from services.group.api import check_group_schedule
 
 from decorators.private_only import private_only
 from decorators.sync_username import sync_username
@@ -90,7 +92,7 @@ async def process_subgroup_input(callback: CallbackQuery, state: FSMContext):
     user_data = await state.get_data()
     user_group = user_data.get("group_name")
     from_schedule = user_data.get("from_schedule", False)
-    back_to = "schedule" if from_schedule else "info"
+    back_to = "personal_schedule" if from_schedule else "info"
 
     set_user_group_subgroup(callback.from_user.id, user_group, selected_subgroup)
 
@@ -99,10 +101,21 @@ async def process_subgroup_input(callback: CallbackQuery, state: FSMContext):
 
     msg_to_user = f"✅ Данные сохранены: Группа {user_group}, Подгруппа {format_subgroup(selected_subgroup)}."
 
-    if not await is_group_file_exists(user_group):
-        msg_to_user += f"\n\n⚠️ К сожалению, пока вы не можете смотреть расписание вашей группы, так как оно не появилось в системе."
+    available = await check_group_schedule(user_group)
+
+    if available is False:
+        msg_to_user += (
+            "\n\n⚠️ Расписание вашей группы "
+            "пока не появилось в системе."
+        )
+
         if back_to != "info":
             back_to = "start"
+
+    elif available is None:
+        msg_to_user += (
+            "\n\n⚠️ Не удалось проверить доступность расписания."
+        )
 
     await callback.message.edit_text(
         text=msg_to_user,

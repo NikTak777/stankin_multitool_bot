@@ -1,5 +1,6 @@
 import asyncio
 import aiohttp
+from urllib.parse import quote
 
 from config import settings
 
@@ -83,3 +84,25 @@ async def get_available_group_names(user_group_code: str, user_group_year: str):
             "status": 408,
             "data": []
         }
+
+
+async def check_group_schedule(group: str) -> bool | None:
+    group_slug = quote(group, safe="")
+    url = f"{settings.SCHEDULE_API_BASE_URL.rstrip('/')}/schedule/{group_slug}"
+
+    timeout = aiohttp.ClientTimeout(total=5)
+
+    try:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.head(url) as resp:
+
+                if resp.status == 200:
+                    return True
+
+                if resp.status == 404:
+                    return False
+
+                return None
+
+    except (aiohttp.ClientError, asyncio.TimeoutError):
+        return None
