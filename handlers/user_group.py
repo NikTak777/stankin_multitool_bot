@@ -152,3 +152,33 @@ async def user_full_group_input(message: Message, state: FSMContext):
     await state.set_state(GroupSelectState.choosing_subgroup)
 
 
+async def start_group_selection(
+        event: Message | CallbackQuery,
+        state: FSMContext,
+        from_schedule: bool = False
+) -> None:
+
+    await state.set_state(GroupSelectState.choosing_code)
+    await state.update_data(from_schedule=from_schedule)
+
+    text = (
+        "Выберите код вашей группы\n"
+        "или\n"
+        "Введите номер вашей группы (например, ИДБ-23-10):"
+    )
+
+    keyboard = await get_enter_code_group_keyboard(
+        callback_target="start" if from_schedule else "info"
+    )
+
+    if isinstance(event, CallbackQuery):
+        await event.message.edit_text(
+            text=text,
+            reply_markup=keyboard
+        )
+        await event.answer()
+    else:
+        await event.answer(
+            text=text,
+            reply_markup=keyboard
+        )
