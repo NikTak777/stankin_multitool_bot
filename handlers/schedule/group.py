@@ -3,9 +3,8 @@ from aiogram.types import CallbackQuery
 from aiogram.fsm.context import FSMContext
 
 from handlers.group.selection import start_group_selection
-from services.schedule.models import ScheduleContext, ScheduleType
 from services.group.models import GroupSelectionPurpose
-from utils.time import get_now_time
+
 
 group_router = Router()
 

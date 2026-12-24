@@ -74,20 +74,6 @@ def is_group_registered(chat_id: int, groups: dict) -> bool:
         return False
     return any(group_data.get("chat_id") == chat_id for group_data in groups.values())
 
-async def save_groups(groups: dict):
-    """Асинхронно сохраняет данные в JSON с безопасной записью."""
-    temp_file = "groups_temp.json"
-    file_path = "groups.json"
-
-    try:
-        async with aiofiles.open(temp_file, "w", encoding="utf-8") as f:
-            await f.write(json.dumps(groups, indent=4, ensure_ascii=False))
-
-        os.replace(temp_file, file_path)  # Безопасное обновление файла
-    except Exception as e:
-        msg = f"❌ Ошибка при сохранении группы {groups}: {e}"
-        await write_user_log(msg)
-
 
 SUBGROUPS_MAPPING: dict[str, str] = {
         "A": "А",

@@ -1,23 +1,10 @@
 from datetime import datetime, timedelta
-from utils.schedule_utils import is_group_file_exists
-from utils.database import get_user_info
 
 import json
 from datetime import datetime
 from typing import List, Dict, Any
 import pytz
 
-
-def get_schedule_for_date(user_id: int, day: int, month: int) -> str:
-    """Возвращает расписание на указанную дату"""
-    user_info = get_user_info(user_id)
-    group, subgroup = user_info["user_group"], user_info["user_subgroup"]
-
-    if not is_group_file_exists(group):
-        return None
-
-    data = load_schedule(group + ".json")
-    return format_schedule(data, day, month, group, subgroup=subgroup)
 
 def format_date(day, month, year=None):
     if year is None:

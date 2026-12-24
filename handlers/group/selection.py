@@ -6,8 +6,6 @@ from services.group.models import GroupSelectionPurpose
 from services.schedule.models import ScheduleContext, ScheduleType
 from keyboards.group import (
     get_enter_code_group_keyboard,
-    get_select_year_group_keyboard,
-    get_select_name_group_keyboard,
     get_select_subgroup_keyboard
 )
 from states.group_state import GroupSelectState

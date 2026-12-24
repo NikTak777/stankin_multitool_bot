@@ -1,15 +1,9 @@
-from aiogram import types, Bot
-from aiogram.fsm.context import FSMContext
-from aiogram.types import ReplyKeyboardRemove, ChatMemberAdministrator, ChatMemberOwner
+from aiogram import types
+from aiogram.types import ChatMemberAdministrator, ChatMemberOwner
 from aiogram.exceptions import TelegramBadRequest
 
-from keyboards.cancel_keyboard import get_cancel_inline_keyboard
-from keyboards.group import get_enter_code_group_keyboard
-
-from states.group_state import GroupSelectState
-
 from utils.group_utils import load_groups
-from utils.database import get_real_user_name, check_user_exists, add_user_to_db, get_user_info
+from utils.database import get_real_user_name
 
 from bot import bot
 
@@ -39,52 +33,6 @@ async def is_admin(chat_id: int, user_id: int) -> bool:
     chat_member = await bot.get_chat_member(chat_id, user_id)
     return isinstance(chat_member, (ChatMemberAdministrator, ChatMemberOwner))
 
-async def check_group_user(
-    user: types.User,
-    state: FSMContext,
-    bot: Bot,
-    message: types.Message | None = None,
-    callback: types.CallbackQuery | None = None,
-    from_schedule: bool = True,
-) -> bool:
-    """Проверяет наличие группы и подгруппы, если их нет — запрашивает и сохраняет.
-       Если message передан — редактируем его, иначе отправляем новое сообщение."""
-    user_id = user.id
-
-    # Берём инфо
-    user_info = get_user_info(user_id)
-    user_group, user_subgroup = user_info["user_group"], user_info["user_subgroup"]
-    user_name = get_real_user_name(user_id)
-
-    # Если не указаны группа или подгруппа
-    if not user_group or not user_subgroup:
-
-        await state.set_state(GroupSelectState.choosing_code)
-        await state.update_data(from_schedule=from_schedule)
-
-        text = (
-            f"Привет, {user_name}!\n\n"
-            f"Выберете код вашей группы\n"
-            f"   или\n"
-            f"Введите номер вашей группы (например, ИДБ-23-10):"
-        )
-
-        if callback:
-            # Если вызов из инлайн-кнопки — редактируем сообщение
-            if callback:
-                # редактируем сообщение без ReplyKeyboardRemove
-                await callback.message.edit_text(text, reply_markup = await get_enter_code_group_keyboard())
-                await callback.answer()  # Удаляем эффект загрузки
-            elif message:
-                # обычное новое сообщение — можно убрать клавиатуру
-                await bot.send_message(user_id, text, reply_markup = await get_enter_code_group_keyboard())
-        elif message:
-            # Если вызов из команды /schedule — новое сообщение
-            await bot.send_message(user_id, text, reply_markup = await get_enter_code_group_keyboard())
-
-        return False
-
-    return True
 
 async def is_user_accessible(user_id: int) -> bool:
     """Проверяет, доступен ли пользователь для бота."""

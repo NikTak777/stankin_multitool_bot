@@ -59,10 +59,3 @@ async def save_groups(groups: dict):
     except Exception as e:
         msg = f"❌ Ошибка при сохранении группы {groups}: {e}"
         await write_user_log(msg)
-
-
-def get_group_name_by_id(group_id: int, groups_dict: dict) -> str | None:
-    for group_name, group_data in groups_dict.items():
-        if group_data["chat_id"] == group_id:
-            return group_name
-    return None

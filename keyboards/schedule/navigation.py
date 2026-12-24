@@ -1,7 +1,7 @@
 from aiogram.types import InlineKeyboardMarkup
-from aiogram.utils.keyboard import InlineKeyboardBuilder, InlineKeyboardButton
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 from aiogram.filters.callback_data import CallbackData
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Literal
 
 from services.schedule.models import ScheduleType, ScheduleContext

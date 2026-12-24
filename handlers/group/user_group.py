@@ -1,7 +1,7 @@
-from aiogram import types, Router, F
+from aiogram import Router, F
 from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
-from aiogram.types import Message, CallbackQuery, ReplyKeyboardRemove
+from aiogram.types import Message, CallbackQuery
 
 from .selection import (
     start_group_selection,
@@ -14,7 +14,6 @@ from utils.database import set_user_group_subgroup
 from states.group_state import GroupSelectState
 
 from keyboards.back_to_menu import get_back_inline_keyboard
-from keyboards.cancel_keyboard import get_cancel_inline_keyboard
 from keyboards.group import (
     get_enter_code_group_keyboard,
     get_select_year_group_keyboard,

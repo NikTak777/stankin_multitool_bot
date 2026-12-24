@@ -1,7 +1,6 @@
 from enum import StrEnum
 from dataclasses import dataclass
 from datetime import date
-from aiogram.types import Message
 
 
 class ScheduleType(StrEnum):
