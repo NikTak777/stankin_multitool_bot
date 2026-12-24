@@ -1,6 +1,8 @@
+from contextlib import suppress
 from datetime import date, timedelta
 
 from aiogram import F, Router
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove
@@ -145,10 +147,13 @@ async def show_custom_schedule(
 
     await state.clear()
 
-    await msg.answer(
+    date_message = await msg.answer(
         text=f"📅 {target_date:%d.%m.%Y}",
-        reply_markup=ReplyKeyboardRemove()
+        reply_markup=ReplyKeyboardRemove(),
+        disable_notification=True
     )
+    with suppress(TelegramAPIError):
+        await date_message.delete()
 
     await display_schedule(
         event=msg,
