@@ -11,7 +11,9 @@ from decorators.ensure_user_in_db import ensure_user_in_db
 from .display import display_schedule
 from services.schedule.models import ScheduleContext, ScheduleType
 from services.group.service import get_user_group
+from services.group.models import GroupSelectionPurpose
 from utils.time import get_now_time
+
 
 personal_router = Router()
 
@@ -44,7 +46,7 @@ async def open_personal_schedule(
         await start_group_selection(
             event=event,
             state=state,
-            from_schedule=True
+            purpose=GroupSelectionPurpose.PERSONAL_SCHEDULE
         )
         return
 

@@ -18,10 +18,12 @@ from keyboards.group import (
 )
 
 from services.group.api import check_group_schedule
+from services.group.models import GroupSelectionPurpose
 
 from decorators.private_only import private_only
 from decorators.sync_username import sync_username
 from decorators.ensure_user_in_db import ensure_user_in_db
+
 
 router = Router()
 
@@ -33,7 +35,11 @@ router = Router()
 @sync_username
 async def cmd_user_group(msg: Message, state: FSMContext):
     write_user_log(f"Пользователь {msg.from_user.full_name} ({msg.from_user.id}) вызвал /group")
-    await start_group_selection(event=msg, state=state)
+    await start_group_selection(
+        event=msg,
+        state=state,
+        purpose=GroupSelectionPurpose.PROFILE
+    )
 
 
 # Выбор кода группы ХХХ через inline-клавиатуру
@@ -42,7 +48,11 @@ async def cmd_user_group(msg: Message, state: FSMContext):
 async def user_code_group_input(clb: CallbackQuery, state: FSMContext):
     write_user_log(f"Пользователь {clb.from_user.full_name} ({clb.from_user.id}) нажал кнопку ввода группы")
     await clb.answer()
-    await start_group_selection(event=clb, state=state)
+    await start_group_selection(
+        event=clb,
+        state=state,
+        purpose=GroupSelectionPurpose.PROFILE
+    )
 
 
 # Выбор года группы 00 через inline-клавиатуру
@@ -76,13 +86,12 @@ async def user_name_group_input(callback: CallbackQuery, state: FSMContext):
 @router.callback_query(StateFilter(GroupSelectState.choosing_group), F.data.startswith("group_name_"))
 async def user_name_subgroup_input(callback: CallbackQuery, state: FSMContext):
     selected_group = callback.data.split("_")[2]
-    await state.update_data(group_name=selected_group)
 
-    await callback.message.edit_text(
-        "Выберете вашу подгруппу:",
-        reply_markup = await get_select_subgroup_keyboard()
+    await process_selected_group(
+        event=callback,
+        state=state,
+        group=selected_group
     )
-    await state.set_state(GroupSelectState.choosing_subgroup)
 
 
 # Сохранение данных о группе и подгруппе
@@ -91,8 +100,12 @@ async def process_subgroup_input(callback: CallbackQuery, state: FSMContext):
     selected_subgroup = callback.data.split("_")[1].upper()
     user_data = await state.get_data()
     user_group = user_data.get("group_name")
-    from_schedule = user_data.get("from_schedule", False)
-    back_to = "personal_schedule" if from_schedule else "info"
+    purpose = user_data.get("purpose")
+    back_to = {
+        GroupSelectionPurpose.PROFILE: "info",
+        GroupSelectionPurpose.PERSONAL_SCHEDULE: "personal_schedule",
+        GroupSelectionPurpose.GROUP_SCHEDULE: "group_schedule"
+    }[purpose]
 
     set_user_group_subgroup(callback.from_user.id, user_group, selected_subgroup)
 
@@ -109,8 +122,11 @@ async def process_subgroup_input(callback: CallbackQuery, state: FSMContext):
             "пока не появилось в системе."
         )
 
-        if back_to != "info":
-            back_to = "start"
+        back_to = {
+            GroupSelectionPurpose.PROFILE: "info",
+            GroupSelectionPurpose.PERSONAL_SCHEDULE: "start",
+            GroupSelectionPurpose.GROUP_SCHEDULE: "personal_schedule"
+        }[purpose]
 
     elif available is None:
         msg_to_user += (
@@ -141,22 +157,21 @@ async def user_full_group_input(message: Message, state: FSMContext):
         )
         return
 
-    await state.update_data(group_name=selected_group)
-    await message.answer(
-        text="Выберете вашу подгруппу:",
-        reply_markup=await get_select_subgroup_keyboard()
+    await process_selected_group(
+        event=message,
+        state=state,
+        group=selected_group
     )
-    await state.set_state(GroupSelectState.choosing_subgroup)
 
 
 async def start_group_selection(
         event: Message | CallbackQuery,
         state: FSMContext,
-        from_schedule: bool = False
+        purpose: GroupSelectionPurpose
 ) -> None:
 
     await state.set_state(GroupSelectState.choosing_code)
-    await state.update_data(from_schedule=from_schedule)
+    await state.update_data(purpose=purpose)
 
     text = (
         "Выберите код вашей группы\n"
@@ -164,8 +179,14 @@ async def start_group_selection(
         "Введите номер вашей группы (например, ИДБ-23-10):"
     )
 
+    callback_target = {
+        GroupSelectionPurpose.PROFILE: "info",
+        GroupSelectionPurpose.PERSONAL_SCHEDULE: "start",
+        GroupSelectionPurpose.GROUP_SCHEDULE: "personal_schedule"
+    }[purpose]
+
     keyboard = await get_enter_code_group_keyboard(
-        callback_target="start" if from_schedule else "info"
+        callback_target=callback_target
     )
 
     if isinstance(event, CallbackQuery):
@@ -179,3 +200,39 @@ async def start_group_selection(
             text=text,
             reply_markup=keyboard
         )
+
+
+async def process_selected_group(
+        event: Message | CallbackQuery,
+        state: FSMContext,
+        group: str
+):
+    data = await state.get_data()
+    purpose = GroupSelectionPurpose(data["purpose"])
+
+    if purpose == GroupSelectionPurpose.GROUP_SCHEDULE:
+        await state.clear()
+
+        await display_schedule(
+            event=event,
+            context=ScheduleContext(
+                schedule_type=ScheduleType.GROUP,
+                user_id=event.from_user.id,
+                target_date=get_now_time().date(),
+                group=group,
+                subgroup="Common"
+            )
+        )
+        return
+
+    await state.update_data(group_name=group)
+    await state.set_state(GroupSelectState.choosing_subgroup)
+
+    text = "Выберите вашу подгруппу:"
+    keyboard = await get_select_subgroup_keyboard()
+
+    if isinstance(event, CallbackQuery):
+        await event.message.edit_text(text, reply_markup=keyboard)
+        await event.answer()
+    else:
+        await event.answer(text, reply_markup=keyboard)
