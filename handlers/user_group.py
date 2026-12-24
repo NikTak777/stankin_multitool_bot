@@ -29,34 +29,18 @@ router = Router()
 @private_only
 @ensure_user_in_db
 @sync_username
-async def cmd_user_group(message: Message, state: FSMContext):
-    write_user_log(f"Пользователь {message.from_user.full_name} ({message.from_user.id}) вызвал /group")
-    await message.answer(
-        text=(
-            "Выберите код вашей группы\n"
-            "   или\n"
-            "Введите номер вашей группы (например, ИДБ-23-10):"
-        ),
-        reply_markup = await get_enter_code_group_keyboard()
-    )
-    await state.set_state(GroupSelectState.choosing_code)
+async def cmd_user_group(msg: Message, state: FSMContext):
+    write_user_log(f"Пользователь {msg.from_user.full_name} ({msg.from_user.id}) вызвал /group")
+    await start_group_selection(event=msg, state=state)
 
 
 # Выбор кода группы ХХХ через inline-клавиатуру
 @router.callback_query(F.data == "group")
 @sync_username
-async def user_code_group_input(callback: CallbackQuery, state: FSMContext):
-    write_user_log(f"Пользователь {callback.from_user.full_name} ({callback.from_user.id}) нажал кнопку ввода группы")
-    await callback.answer()
-    await callback.message.edit_text(
-        text=(
-            "Выберите код вашей группы\n"
-            "   или\n"
-            "Введите номер вашей группы (например, ИДБ-23-10):"
-        ),
-        reply_markup = await get_enter_code_group_keyboard(callback_target="info")
-    )
-    await state.set_state(GroupSelectState.choosing_code)
+async def user_code_group_input(clb: CallbackQuery, state: FSMContext):
+    write_user_log(f"Пользователь {clb.from_user.full_name} ({clb.from_user.id}) нажал кнопку ввода группы")
+    await clb.answer()
+    await start_group_selection(event=clb, state=state)
 
 
 # Выбор года группы 00 через inline-клавиатуру
