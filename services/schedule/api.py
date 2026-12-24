@@ -98,3 +98,30 @@ async def _fetch_schedule(
 
     except aiohttp.ClientError:
         return "connection", []
+
+
+async def get_available_professors(last_name: str):
+    url = f"{SCHEDULE_API_BASE_URL}/professor"
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(
+                url,
+                params={"last_name": last_name}
+            ) as resp:
+                response = await resp.json()
+                if resp.status != 200:
+                    return {
+                        "status": resp.status,
+                        "data": []
+                    }
+                return response
+    except aiohttp.ClientError:
+        return {
+            "status": 500,
+            "data": []
+        }
+    except asyncio.TimeoutError:
+        return {
+            "status": 408,
+            "data": []
+        }

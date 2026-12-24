@@ -1,6 +1,6 @@
 from html import escape
 from .models import ScheduleContext, ScheduleType
-from typing import Any
+from typing import Any, List, Dict
 
 
 SUBJECT_TYPES = {

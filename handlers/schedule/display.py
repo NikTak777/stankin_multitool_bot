@@ -12,7 +12,7 @@ async def display_schedule(
         event: Message | CallbackQuery,
         context: ScheduleContext,
         start_date: date | None = None
-) -> None:
+) -> str | None:
     error, lessons = await get_schedule(context)
 
     text = format_schedule(
@@ -34,3 +34,4 @@ async def display_schedule(
             reply_markup=get_schedule_keyboard(context, start_date),
             parse_mode="HTML"
         )
+    return error

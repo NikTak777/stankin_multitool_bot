@@ -3,7 +3,10 @@ from datetime import date
 from utils.database import get_user_info
 
 from .models import ScheduleType, ScheduleContext
-from .api import fetch_group_schedule
+from .api import (
+    fetch_group_schedule,
+    fetch_professor_schedule
+)
 
 async def get_schedule(context: ScheduleContext) -> tuple[str | None, list[dict]]:
     match context.schedule_type:

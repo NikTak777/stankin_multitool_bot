@@ -85,7 +85,17 @@ def get_schedule_keyboard(
     )
 
     builder.button(text="🔀 Другой день", callback_data="schedule_custom")
-    builder.button(text="👥 Чужая группа", callback_data="group_schedule")
+
+    if context.schedule_type == ScheduleType.PROFESSOR:
+        builder.button(
+            text="👨‍🏫 Другой преподаватель",
+            callback_data="professor_change"
+        )
+    else:
+        builder.button(
+            text="👥 Чужая группа",
+            callback_data="group_schedule"
+        )
 
     builder.button(text="⬅️ Назад в меню", callback_data="start")
 
