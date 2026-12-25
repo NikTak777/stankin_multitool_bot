@@ -77,11 +77,11 @@ async def receive_professor_name(
 
     if len(slug) < 3:
         await msg.answer(
-            "Введите минимум три символа."
+            "Введите минимум три символа.",
+            reply_markup=get_professor_not_found_keyboard()
         )
         return
 
-    # Пользователь указал фамилию с инициалами
     if is_full_slug(slug):
         await show_professor_schedule(
             event=msg,
@@ -90,7 +90,6 @@ async def receive_professor_name(
         )
         return
 
-    # Поиск преподавателей по фамилии
     response = await get_available_professors(slug)
 
     if response["status"] == 404:
