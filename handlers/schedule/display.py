@@ -34,4 +34,8 @@ async def display_schedule(
             reply_markup=get_schedule_keyboard(context, start_date),
             parse_mode="HTML"
         )
+
+    if not error:
+        log_user_activity(context.user_id, "schedule")
+
     return error
