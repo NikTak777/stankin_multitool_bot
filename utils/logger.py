@@ -2,6 +2,7 @@ import os
 import logging
 
 from utils.time import get_now_time
+from logging.handlers import RotatingFileHandler
 
 LOG_DIR = "logs"
 os.makedirs(LOG_DIR, exist_ok=True)
@@ -14,7 +15,12 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] [%(name)s] %(message)s",
     datefmt="%Y-%m-%d %H:%M:%S",
     handlers=[
-        logging.FileHandler(log_file, encoding="utf-8"),
+        RotatingFileHandler(
+            log_file,
+            maxBytes=10 * 1024 * 1024,
+            backupCount=5,
+            encoding="utf-8"
+        ),
         logging.StreamHandler()
     ],
 )
