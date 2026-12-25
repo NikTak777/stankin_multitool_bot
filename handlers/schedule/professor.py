@@ -18,7 +18,10 @@ from services.schedule.professor import(
 )
 from states.schedule import ScheduleState
 from keyboards.back_to_menu import get_back_inline_keyboard
-from keyboards.professor import get_select_professor_keyboard
+from keyboards.schedule.professor import (
+    get_select_professor_keyboard,
+    get_professor_not_found_keyboard
+)
 from utils.time import get_now_time
 
 
@@ -92,27 +95,32 @@ async def receive_professor_name(
 
     if response["status"] == 404:
         await msg.answer(
-            "Преподаватель не найден. Попробуйте ещё раз."
+            "❌ Преподаватель не найден. Попробуйте ещё раз.",
+            reply_markup=get_professor_not_found_keyboard()
         )
         return
 
     if response["status"] != 200:
         await msg.answer(
-            "Ошибка получения списка преподавателей."
+            "❌ Ошибка получения списка преподавателей.",
+            reply_markup=get_professor_not_found_keyboard()
         )
         return
 
     professors = response["data"]
 
     if not professors:
-        await msg.answer("Преподаватель не найден.")
+        await msg.answer(
+            text="⚠️ Преподаватель не найден.",
+            reply_markup=get_professor_not_found_keyboard()
+        )
         return
 
     text = "👨‍🏫 Выберите преподавателя:"
 
     if len(professors) > 25:
         professors = professors[:25]
-        text += "\n\nПоказаны первые 25 совпадений."
+        text += "\n\n⚠️ Показаны первые 25 совпадений."
 
     await msg.answer(
         text=text,

@@ -10,3 +10,19 @@ def get_select_professor_keyboard(professors_list: list[str]) -> InlineKeyboardM
     builder.row(InlineKeyboardButton(text="❌ Отмена", callback_data="start"))
     return builder.as_markup()
 
+
+def get_professor_not_found_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="⬅️ Назад в меню",
+                    callback_data="start"
+                ),
+                InlineKeyboardButton(
+                    text="🔄 Заново",
+                    callback_data="professor_change"
+                )
+            ]
+        ]
+    )
