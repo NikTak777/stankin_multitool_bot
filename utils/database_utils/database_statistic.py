@@ -1,5 +1,6 @@
 # utils/database_utils/database_statistic.py
 from datetime import datetime, timedelta
+from psycopg2.extras import Json
 
 from utils.db_connection import get_db_connection
 
@@ -15,10 +16,12 @@ def get_users_count() -> int:
         return result[0] if result else 0
 
 
-def log_user_activity(user_id: int, event: str) -> None:
+def log_user_activity(user_id: int, event: str, metadata: dict | None = None) -> None:
+    """Записывает событие пользователя и дополнительные данные."""
     with get_db_connection() as con:
         cur = con.cursor()
-        cur.execute("INSERT INTO user_activity (user_id, event) VALUES (%s, %s)", (user_id, event))
+        cur.execute("INSERT INTO user_activity (user_id, event, metadata) "
+                    "VALUES (%s, %s, %s)", (user_id, event, Json(metadata or {})))
 
 
 def count_active_users(days: int) -> int:

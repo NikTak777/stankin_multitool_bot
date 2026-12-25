@@ -4,8 +4,8 @@ from datetime import date
 from services.schedule.models import ScheduleContext
 from services.schedule.service import get_schedule
 from services.schedule.formatter import format_schedule
-
 from keyboards.schedule.navigation import get_schedule_keyboard
+from services.schedule.analytics import track_schedule_view
 
 
 async def display_schedule(
@@ -36,6 +36,6 @@ async def display_schedule(
         )
 
     if not error:
-        log_user_activity(context.user_id, "schedule")
+        await track_schedule_view(context)
 
     return error

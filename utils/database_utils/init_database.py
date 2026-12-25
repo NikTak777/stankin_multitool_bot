@@ -43,15 +43,21 @@ def init_database():
             cur.execute("""
                 CREATE INDEX IF NOT EXISTS idx_users_tag ON users(user_tag)
             """)
-            
-            # Создание таблицы активности пользователей user_activity
+
+            # Создание таблицы активности пользователей
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS user_activity (
                     id SERIAL PRIMARY KEY,
                     user_id BIGINT NOT NULL,
                     event TEXT NOT NULL,
+                    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
                     ts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )
+            """)
+
+            cur.execute("""
+                ALTER TABLE user_activity
+                ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb
             """)
             
             # Индексы для ускорения выборок
