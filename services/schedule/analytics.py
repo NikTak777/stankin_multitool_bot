@@ -1,4 +1,5 @@
 import asyncio
+import psycopg2
 
 from .models import ScheduleContext
 from utils.database_utils.database_statistic import log_user_activity
@@ -20,9 +21,12 @@ async def track_schedule_view(context: ScheduleContext) -> None:
         if value is not None
     }
 
-    await asyncio.to_thread(
-        log_user_activity,
-        context.user_id,
-        "schedule",
-        metadata
-    )
+    try:
+        await asyncio.to_thread(
+            log_user_activity,
+            context.user_id,
+            "schedule",
+            metadata
+        )
+    except psycopg2.Error:
+        return

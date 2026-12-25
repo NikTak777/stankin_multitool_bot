@@ -28,7 +28,7 @@ def get_db_connection():
     except Exception as e:
         if conn:
             conn.rollback()
-        write_user_log(f"Ошибка подключения к БД: {e}")
+        write_user_log(f"Ошибка при работе с PostgreSQL: {e}")
         raise
     finally:
         if conn:

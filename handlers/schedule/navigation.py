@@ -19,8 +19,6 @@ async def navigation_schedule_callback(
         clb: CallbackQuery,
         callback_data: ScheduleNav
 ):
-    write_user_log(callback_data)
-
     today = get_now_time().date()
 
     if callback_data.send != today.strftime("%Y%m%d"):
