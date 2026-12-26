@@ -4,6 +4,7 @@ from datetime import date
 from services.schedule.models import ScheduleContext, ScheduleType
 from services.schedule.service import get_schedule
 from services.schedule.formatter import format_schedule
+from services.schedule.preferences import is_compact_schedule
 from keyboards.schedule.navigation import get_schedule_keyboard
 from keyboards.back_to_menu import get_back_inline_keyboard
 from keyboards.schedule.professor import get_professor_not_found_keyboard
@@ -17,16 +18,22 @@ async def display_schedule(
         *,
         not_found_text: str | None = None
 ) -> str | None:
-
+    
     error, lessons = await get_schedule(context)
 
     if error == "not_found" and not_found_text:
         text = not_found_text
     else:
+        compact = (
+            await is_compact_schedule(context.user_id)
+            if not error else False
+        )
+
         text = format_schedule(
             context=context,
             error=error,
-            lessons=lessons
+            lessons=lessons,
+            compact=compact
         )
 
     keyboard = get_schedule_reply_markup(

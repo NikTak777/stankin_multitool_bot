@@ -32,7 +32,8 @@ def init_database():
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     friends TEXT,
                     schedule_notifications BOOLEAN DEFAULT FALSE,
-                    last_professor_fio TEXT
+                    last_professor_fio TEXT,
+                    compact_schedule BOOLEAN NOT NULL DEFAULT TRUE
                 )
             """)
             
@@ -159,6 +160,7 @@ def ensure_columns(cursor, table_name: str):
         "friends": "TEXT",
         "schedule_notifications": "BOOLEAN DEFAULT FALSE",
         "last_professor_fio": "TEXT",
+        "compact_schedule": "BOOLEAN NOT NULL DEFAULT TRUE",
     }
     
     # Добавляем недостающие столбцы

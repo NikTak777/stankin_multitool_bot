@@ -1,7 +1,9 @@
 import re
 from html import escape
-from .models import ScheduleContext, ScheduleType
 from typing import Any, List, Dict
+from datetime import datetime
+
+from .models import ScheduleContext, ScheduleType
 
 
 SUBJECT_TYPES = {
@@ -27,20 +29,26 @@ ERROR_MESSAGES = {
 def format_schedule(
         context: ScheduleContext,
         error: str | None,
-        lessons: list[dict]
+        lessons: list[dict],
+        *,
+        compact: bool = True
 ) -> str:
+    """Формирует расписание с учётом пользовательских настроек."""
+
     if error:
         return format_schedule_error(context, error)
 
     if context.schedule_type == ScheduleType.PROFESSOR:
-        return format_professor_schedule(context, lessons)
+        return format_professor_schedule(context, lessons, compact=compact)
 
-    return format_group_schedule(context, lessons)
+    return format_group_schedule(context, lessons, compact=compact)
 
 
 def format_group_schedule(
         context: ScheduleContext,
-        lessons: list[dict]
+        lessons: list[dict],
+        *,
+        compact: bool = True
 ) -> str:
     """Формирует расписание учебной группы."""
 
@@ -48,18 +56,40 @@ def format_group_schedule(
     subgroup = format_subgroup(context.subgroup)
     target_date = context.target_date.strftime("%d.%m")
 
-    header = f"📅 Расписание группы <b>{group}</b>"
-
-    if subgroup:
-        header += f" подгруппы <b>{subgroup}</b>"
-
-    header += f" на <b>{target_date}</b>"
-
     if not lessons:
-        return f"{header}\n\n🎉 Занятий нет!"
+        if subgroup:
+            return (
+                f"📅 На {target_date} у {group} "
+                f"подгруппы {subgroup} занятий нет."
+            )
+
+        return (
+            f"📅 На {target_date} у группы "
+            f"{group} занятий нет."
+        )
+
+    if compact:
+        if subgroup:
+            header = (
+                f"📅 Расписание {group} подгруппы "
+                f"{subgroup} на {target_date}:"
+            )
+        else:
+            header = (
+                f"📅 Расписание группы {group} "
+                f"на {target_date}:"
+            )
+
+    else:
+        header = f"📅 Расписание группы <b>{group}</b>"
+
+        if subgroup:
+            header += f" подгруппы <b>{subgroup}</b>"
+
+        header += f" на <b>{target_date}</b>"
 
     formatted_lessons = [
-        format_lesson(lesson)
+        format_lesson(lesson, compact=compact)
         for lesson in lessons
     ]
 
@@ -68,25 +98,41 @@ def format_group_schedule(
 
 def format_professor_schedule(
         context: ScheduleContext,
-        lessons: list[dict]
+        lessons: list[dict],
+        *,
+        compact: bool = True
 ) -> str:
     """Формирует расписание преподавателя."""
 
     professor = format_professor_name(context.professor_slug)
     target_date = context.target_date.strftime("%d.%m")
 
-    header = (
-        f"👨‍🏫 Расписание преподавателя <b>{professor}</b>\n"
-        f"📅 На <b>{target_date}</b>"
-    )
-
     if not lessons:
-        return f"{header}\n\nЗанятий нет."
+        return (
+            f"📅 На <b>{target_date}</b> у преподавателя "
+            f"<b>{professor}</b> занятий нет."
+        )
+
+    if compact:
+        header = (
+            f"📅 Расписание преподавателя "
+            f"<b>{professor}</b> на <b>{target_date}</b>:"
+        )
+
+    else:
+        header = (
+            f"👨‍🏫 Расписание преподавателя <b>{professor}</b>\n"
+            f"📅 На <b>{target_date}</b>"
+        )
 
     lessons = merge_parallel_lessons(lessons)
 
     formatted_lessons = [
-        format_lesson(lesson, is_professor=True)
+        format_lesson(
+            lesson,
+            is_professor=True,
+            compact=compact
+        )
         for lesson in lessons
     ]
 
@@ -95,12 +141,14 @@ def format_professor_schedule(
 
 def format_lesson(
         lesson: dict,
-        is_professor: bool = False
+        is_professor: bool = False,
+        *,
+        compact: bool = True
 ) -> str:
     """Формирует текст одного занятия."""
 
-    title = escape(lesson["title"])
-    lesson_type = format_lesson_type(lesson["type"])
+    title = escape(lesson.get("title") or "—")
+    lesson_type = format_lesson_type(lesson.get("type") or "—")
     classroom = escape(lesson.get("classroom") or "Не указана")
 
     time_start = escape(lesson["time"]["start"])
@@ -108,15 +156,39 @@ def format_lesson(
 
     subgroup = format_subgroup(lesson.get("subgroup"))
 
-    subgroup_info = f" • Подгруппа {subgroup}" if subgroup else ""
+    time = f"⏰ <b>{time_start} — {time_end}</b>"
 
     if is_professor:
-        info = f"👥 {escape(lesson.get('group') or '—')}"
+        group = escape(lesson.get("group") or "—")
+
+        group_label = "группы" if "," in group else "группа"
+
+        if compact:
+            info = f"{group_label} <b>{group}</b>"
+        else:
+            info = f"👥 {group_label.capitalize()}: {group}"
+
     else:
-        info = f"👨‍🏫 {escape(lesson.get('lecturer') or 'Не указан')}"
+        lecturer = escape(lesson.get("lecturer") or "Не указан")
+
+        if compact:
+            info = lecturer
+        else:
+            info = f"👨‍🏫 Преподаватель: {lecturer}"
+
+    if compact:
+        subgroup_info = f", подгруппа {subgroup}" if subgroup else ""
+
+        return (
+            f"{time}{subgroup_info}\n"
+            f" {title} ({lesson_type})\n"
+            f" {info}, ауд. {classroom}"
+        )
+
+    subgroup_info = f" • Подгруппа {subgroup}" if subgroup else ""
 
     return (
-        f"⏰ <b>{time_start} — {time_end}</b>{subgroup_info}\n"
+        f"{time}{subgroup_info}\n"
         f"📚 {title} ({lesson_type})\n"
         f"{info}\n"
         f"📍 Аудитория: {classroom}"
@@ -170,7 +242,7 @@ def merge_parallel_lessons(
             row["group"] = ", ".join(sorted(groups))
         out.append(row)
 
-    out.sort(key=lambda x: x["time"]["start"])
+    out.sort(key=lambda x: datetime.strptime(x["time"]["start"], "%H:%M"))
     return out
 
 
