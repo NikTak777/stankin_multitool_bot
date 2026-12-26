@@ -144,7 +144,7 @@ def get_user_info(user_id):
         cur.execute(
             "SELECT user_tag, user_name, real_user_name, cust_user_name,"
             "user_day, user_month, user_year, user_wishlist, user_group, user_subgroup, is_approved, schedule_notifications,"
-            "last_professor_fio FROM users WHERE user_id = %s",
+            "last_professor_fio, compact_schedule FROM users WHERE user_id = %s",
             (user_id,)
         )
         result = cur.fetchone()
@@ -164,6 +164,7 @@ def get_user_info(user_id):
                 "is_approved": result[10],
                 "schedule_notifications": result[11] if result[11] is not None else False,
                 "last_professor_fio": result[12],
+                "compact_schedule": result[13],
             }
         return None
 
@@ -345,6 +346,27 @@ def toggle_schedule_notifications(user_id: int) -> bool:
         return False
 
 
+def toggle_compact_schedule(user_id: int) -> bool:
+    """Переключает формат отображения расписания."""
+
+    with get_db_connection() as con:
+        cur = con.cursor()
+
+        cur.execute("""
+            UPDATE users
+            SET compact_schedule = NOT compact_schedule
+            WHERE user_id = %s
+            RETURNING compact_schedule
+        """, (user_id,))
+
+        result = cur.fetchone()
+
+        if result is None:
+            raise ValueError(f"Пользователь {user_id} не найден")
+
+        return result[0]
+
+
 def get_schedule_notifications_status(user_id: int) -> bool:
     """Возвращает текущий статус рассылки расписания"""
     try:
@@ -394,3 +416,20 @@ def check_user_by_username(username: str) -> bool:
         result = cur.fetchone()
 
         return result is not None
+
+
+def get_schedule_notification_users() -> list[tuple]:
+    """Получает пользователей с включёнными уведомлениями."""
+
+    with get_db_connection() as con:
+        cur = con.cursor()
+
+        cur.execute("""
+            SELECT user_id, user_group, user_subgroup
+            FROM users
+            WHERE schedule_notifications IS TRUE
+              AND user_group IS NOT NULL
+              AND user_group <> ''
+        """)
+
+        return cur.fetchall()

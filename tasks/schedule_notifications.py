@@ -2,17 +2,15 @@
 
 import asyncio
 import pytz
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 from typing import List, Dict, Any, Optional
-
 from aiogram.utils.keyboard import InlineKeyboardButton, InlineKeyboardMarkup
 
 from utils.logger import write_user_log
-from utils.database import get_all_user_ids, get_user_info
-from utils.schedule_utils import is_group_file_exists
 from utils.user_utils import is_user_accessible
-from services.schedule_service import load_schedule, is_subject_on_date
+from utils.database import get_schedule_notification_users
 from utils.database_utils.task_management import get_task_status
+from services.schedule.api import fetch_group_schedule
 
 from bot import bot
 
@@ -45,48 +43,40 @@ def _now_msk() -> datetime:
     return datetime.now(tz=tz_moscow)
 
 
-def _get_user_lessons_for_today(user_id: int, today: datetime) -> List[Dict[str, Any]]:
-    """Получает список занятий пользователя на сегодняшний день"""
-    user_info = get_user_info(user_id)
-    if not user_info:
+async def _get_user_lessons_for_today(
+        group: str,
+        subgroup: str | None,
+        target_date: date,
+        cache: dict
+) -> list[dict]:
+    """Получает расписание с кешированием на время проверки."""
+
+    key = (group, subgroup, target_date)
+
+    if key in cache:
+        return cache[key]
+
+    error, lessons = await fetch_group_schedule(
+        group=group,
+        subgroup=subgroup or "Common",
+        target_date=target_date
+    )
+
+    if error:
+        cache[key] = []
         return []
-    
-    user_group = user_info.get("user_group")
-    user_subgroup = user_info.get("user_subgroup")
-    
-    if not user_group or not is_group_file_exists(user_group):
-        return []
-    
-    try:
-        schedule_data = load_schedule(f"{user_group}.json")
-        lessons_today = []
-        
-        for subject in schedule_data:
-            # Проверяем, проходит ли предмет сегодня
-            # Преобразуем aware datetime в naive для совместимости с is_subject_on_date
-            today_naive = today.replace(tzinfo=None) if today.tzinfo else today
-            if not is_subject_on_date(subject, today_naive):
-                continue
-            
-            # Проверяем подгруппу
-            subject_subgroup = subject.get("subgroup", "Common")
-            if user_subgroup == "Common":
-                # Если у пользователя подгруппа Common, показываем все занятия
-                pass
-            else:
-                # Иначе показываем только свои подгруппы и Common
-                if subject_subgroup != "Common" and subject_subgroup != user_subgroup:
-                    continue
-            
-            lessons_today.append(subject)
-        
-        # Сортируем по времени начала
-        lessons_today.sort(key=lambda x: datetime.strptime(x["time"]["start"], "%H:%M"))
-        
-        return lessons_today
-    except Exception as e:
-        write_user_log(f"Ошибка при получении расписания для пользователя {user_id}: {e}")
-        return []
+
+    # Если подгруппа не указана, сохраняем прежнее поведение:
+    # уведомляем только об общих занятиях.
+    if not subgroup:
+        lessons = [
+            lesson for lesson in lessons
+            if lesson.get("subgroup", "Common") == "Common"
+        ]
+
+    cache[key] = lessons
+
+    return lessons
 
 
 def _parse_time(time_str: str) -> datetime:
@@ -249,34 +239,26 @@ async def check_schedule_notifications():
             
             # Очищаем старые уведомления (не сегодняшние)
             _cleanup_old_notifications(today_date)
-            
-            # Получаем всех пользователей
-            all_user_ids = get_all_user_ids()
-            
-            for user_id_str in all_user_ids:
+
+            users = await asyncio.to_thread(
+                get_schedule_notification_users
+            )
+
+            schedule_cache = {}
+
+            for user_id, group, subgroup in users:
                 try:
-                    user_id = int(user_id_str)
-                    user_info = get_user_info(user_id)
-                    
-                    if not user_info:
-                        continue
-                    
-                    # Пропускаем пользователей без группы
-                    if not user_info.get("user_group"):
-                        continue
-                    
-                    # Пропускаем пользователей с отключенной рассылкой расписания
-                    schedule_notifications = user_info.get("schedule_notifications", 0)
-                    if not schedule_notifications:
-                        continue
-                    
-                    # Получаем занятия на сегодня
-                    lessons_today = _get_user_lessons_for_today(user_id, now)
-                    
+                    lessons_today = await _get_user_lessons_for_today(
+                        group=group,
+                        subgroup=subgroup,
+                        target_date=now.date(),
+                        cache=schedule_cache
+                    )
+
                     if not lessons_today:
                         continue
-                    
-                    # Проверяем напоминание за час до первого занятия
+
+                    # Дальше существующая логика уведомлений
                     first_lesson = lessons_today[0]
                     first_lesson_start_str = first_lesson["time"]["start"]
                     first_lesson_start = _parse_time(first_lesson_start_str)

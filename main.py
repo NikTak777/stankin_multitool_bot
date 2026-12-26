@@ -2,15 +2,16 @@ from bot import bot, dp
 import asyncio
 
 from handlers import (start_menu, info, birthdate, group_registration, group_panel, edit_profile,
-                      user_wishlist, user_group, schedule, professor_schedule, help,
+                      user_wishlist, help,
                       user_nickname, update, statistics)
 from handlers.friends import friends_menu, friends_edit_menu, wishlist_suggestion
 
-from handlers.schedule_modules import other_group, friend
 from handlers.contest import contest_router
 from handlers.admin import admin_router
 from handlers.search_profile import search_router
 from handlers.friends import friends_router
+from handlers.schedule import schedule_router
+from handlers.group import group_router
 
 from utils.logger import write_user_log
 from utils import set_user_birthdate
@@ -36,9 +37,6 @@ dp.include_router(group_registration.router)
 dp.include_router(group_panel.router)
 dp.include_router(edit_profile.router)
 dp.include_router(user_wishlist.router)
-dp.include_router(user_group.router)
-dp.include_router(professor_schedule.router)
-dp.include_router(schedule.router)
 dp.include_router(help.router)
 dp.include_router(user_nickname.router)
 dp.include_router(update.router)
@@ -46,12 +44,12 @@ dp.include_router(statistics.router)
 dp.include_router(friends_menu.router)
 dp.include_router(friends_edit_menu.router)
 dp.include_router(wishlist_suggestion.router)
-dp.include_router(other_group.router)
-dp.include_router(friend.router)
 dp.include_router(contest_router)
 dp.include_router(admin_router)
 dp.include_router(search_router)
 dp.include_router(friends_router)
+dp.include_router(schedule_router)
+dp.include_router(group_router)
 
 
 async def main():

@@ -1,7 +1,11 @@
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
-from services.group import get_available_group_codes, get_available_group_years, get_available_group_names
+from services.group.api import (
+    get_available_group_codes,
+    get_available_group_years,
+    get_available_group_names
+)
 
 async def get_enter_code_group_keyboard(callback_target: str = "edit_profile_menu") -> InlineKeyboardMarkup:
     codes = await get_available_group_codes()

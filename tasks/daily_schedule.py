@@ -1,14 +1,21 @@
 # tasks/daily_schedule
 import asyncio
+import logging
 from datetime import datetime, timedelta
 import pytz
+from datetime import date
 
-from utils.logger import write_user_log  # Функция логирования
-from utils.schedule_utils import load_groups, is_group_file_exists
-from services.schedule_service import format_schedule, load_schedule
+from services.schedule.models import ScheduleContext, ScheduleType
+from services.schedule.service import get_schedule
+from services.schedule.formatter import format_schedule
+from services.notifications.daily_schedule import START_HOUR, ALLOWED_HOURS, SEND_TIME_WINDOW
+from utils.logger import write_user_log
+from utils.database_utils.group_chats import get_registered_groups
 from utils.database_utils.task_management import get_task_status
 
-from bot import bot  # Импорт бота для отправки сообщений
+logger = logging.getLogger(__name__)
+
+from bot import bot
 
 tz_moscow = pytz.timezone("Europe/Moscow")
 
@@ -22,13 +29,13 @@ def _now_msk() -> datetime:
 
 
 def _is_within_night_window(hour: int) -> bool:
-    # 18:00–23:59 или 00:00–05:59
-    return (hour >= 18) or (hour < 6)
+    return hour in ALLOWED_HOURS
 
-
-def _compute_target_date(now: datetime) -> datetime.date:
-    # >= 18:00 -> на завтра, иначе (0–5:59) -> на сегодня
-    return (now + timedelta(days=1)).date() if now.hour >= 18 else now.date()
+def _compute_target_date(now: datetime) -> date:
+    """Вечером отправляет расписание на завтра, утром — на сегодня."""
+    if now.hour >= START_HOUR:
+        return (now + timedelta(days=1)).date()
+    return now.date()
 
 
 async def send_daily_schedule():
@@ -36,7 +43,7 @@ async def send_daily_schedule():
     Проверяем раз в час. Если час совпадает с send_hour группы и сейчас :00 минут —
     отправляем расписание. Антидубль действует только на этот (group, date, hour).
     """
-    write_user_log("⏳ Планировщик расписаний запущен (окно 20:00–08:00).")
+    write_user_log(f"⏳ Планировщик расписаний запущен (окно {SEND_TIME_WINDOW}).")
 
     while True:
         try:
@@ -48,10 +55,17 @@ async def send_daily_schedule():
             now = _now_msk()
 
             if not _is_within_night_window(now.hour):
-                next_20 = now.replace(hour=18, minute=0, second=0, microsecond=0)
-                if now >= next_20:
-                    next_20 += timedelta(days=1)
-                await asyncio.sleep((next_20 - now).total_seconds())
+                next_start = now.replace(
+                    hour=START_HOUR,
+                    minute=0,
+                    second=0,
+                    microsecond=0
+                )
+
+                if now >= next_start:
+                    next_start += timedelta(days=1)
+
+                await asyncio.sleep((next_start - now).total_seconds())
                 continue
 
             if now.minute != 0:
@@ -59,60 +73,55 @@ async def send_daily_schedule():
                 await asyncio.sleep((next_hour - now).total_seconds())
                 continue
 
-            groups = await load_groups()
+            groups = await asyncio.to_thread(
+                get_registered_groups,
+                send_hour=now.hour
+            )
+
+            target_date = _compute_target_date(now)
+
             for group_name, group_data in groups.items():
-                chat_id = group_data.get("chat_id")
-                send_hour = group_data.get("send_hour", 20)
 
-                if not isinstance(send_hour, int) or not (0 <= send_hour < 24):
-                    write_user_log(
-                        f"⚠️ {group_name}: некорректный send_hour={send_hour}, использую 20."
-                    )
-                    send_hour = 20
+                key = (
+                    group_name,
+                    target_date.isoformat(),
+                    now.hour
+                )
 
-                # у группы час в допустимом окне?
-                if not _is_within_night_window(send_hour):
-                    continue
-
-                # срабатываем строго в запрошенный час и в минуту :00
-                if now.hour != send_hour:
-                    continue
-
-                target_date = _compute_target_date(now)
-                key = (group_name, target_date.isoformat(), now.hour)
-
-                # антидубль ТОЛЬКО на этот час
                 if key in _sent_this_hour:
                     continue
 
-                if not is_group_file_exists(group_name):
-                    write_user_log(f"⚠️ {group_name}: нет файла расписания.")
-                    _sent_this_hour.add(key)
-                    continue
-
                 try:
-                    data = load_schedule(f"{group_name}.json")
-                    schedule_text = format_schedule(
-                        data, target_date.day, target_date.month, group_name, subgroup="Common"
+                    sent = await send_schedule_to_group(
+                        group_name=group_name,
+                        group_data=group_data,
+                        target_date=target_date
                     )
-                    await bot.send_message(chat_id, schedule_text, parse_mode="HTML")
-                    write_user_log(
-                        f"✅ Расписание ({target_date.isoformat()}) отправлено в {group_name} (час={now.hour:02d})"
-                     )
-                except Exception as e:
-                    write_user_log(f"❌ Ошибка отправки в {group_name} (chat_id={chat_id}): {e}")
-                finally:
-                    _sent_this_hour.add(key)
 
-            # очистим старые ключи, чтобы set не разрастался
-            # (храним только текущую дату)
+                    if sent:
+                        _sent_this_hour.add(key)
+
+                        logger.info(
+                            "Расписание на %s отправлено в %s",
+                            target_date,
+                            group_name
+                        )
+
+                except Exception:
+                    logger.exception(
+                        "Ошибка отправки расписания группе %s",
+                        group_name
+                    )
+
+            # Удаляем записи только за прошедшие даты
             today_iso = _now_msk().date().isoformat()
-            _sent_this_hour_copy = set()
-            for g, d, h in _sent_this_hour:
-                if d == today_iso:
-                    _sent_this_hour_copy.add((g, d, h))
-            _sent_this_hour.clear()
-            _sent_this_hour.update(_sent_this_hour_copy)
+
+            expired_keys = {
+                key for key in _sent_this_hour
+                if key[1] < today_iso
+            }
+
+            _sent_this_hour.difference_update(expired_keys)
 
             # спим ровно до следующего часа
             now2 = _now_msk()
@@ -122,3 +131,44 @@ async def send_daily_schedule():
         except Exception as e:
             write_user_log(f"❌ Ошибка планировщика расписаний: {e}")
             await asyncio.sleep(60)
+
+
+async def send_schedule_to_group(
+        group_name: str,
+        group_data: dict,
+        target_date: date
+) -> bool:
+    """Отправляет расписание в зарегистрированный чат."""
+
+    context = ScheduleContext(
+        schedule_type=ScheduleType.GROUP,
+        user_id=group_data["registered_by"],
+        target_date=target_date,
+        group=group_name,
+        subgroup="Common"
+    )
+
+    error, lessons = await get_schedule(context)
+
+    if error:
+        logger.warning(
+            "Не удалось получить расписание группы %s. Ошибка: %s",
+            group_name,
+            error
+        )
+        return False
+
+    text = format_schedule(
+        context=context,
+        error=None,
+        lessons=lessons,
+        compact=group_data["compact_schedule"]
+    )
+
+    await bot.send_message(
+        chat_id=group_data["chat_id"],
+        text=text,
+        parse_mode="HTML"
+    )
+
+    return True

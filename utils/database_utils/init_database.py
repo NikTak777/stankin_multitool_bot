@@ -32,7 +32,8 @@ def init_database():
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     friends TEXT,
                     schedule_notifications BOOLEAN DEFAULT FALSE,
-                    last_professor_fio TEXT
+                    last_professor_fio TEXT,
+                    compact_schedule BOOLEAN NOT NULL DEFAULT TRUE
                 )
             """)
             
@@ -43,15 +44,21 @@ def init_database():
             cur.execute("""
                 CREATE INDEX IF NOT EXISTS idx_users_tag ON users(user_tag)
             """)
-            
-            # Создание таблицы активности пользователей user_activity
+
+            # Создание таблицы активности пользователей
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS user_activity (
                     id SERIAL PRIMARY KEY,
                     user_id BIGINT NOT NULL,
                     event TEXT NOT NULL,
+                    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
                     ts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )
+            """)
+
+            cur.execute("""
+                ALTER TABLE user_activity
+                ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb
             """)
             
             # Индексы для ускорения выборок
@@ -93,6 +100,25 @@ def init_database():
                     enabled BOOLEAN DEFAULT TRUE,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
+            """)
+
+            # Создание таблицы зарегистрированных групповых чатов
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS group_chats (
+                    chat_id BIGINT PRIMARY KEY,
+                    group_name TEXT NOT NULL UNIQUE,
+                    registered_by BIGINT NOT NULL,
+                    send_hour SMALLINT NOT NULL DEFAULT 20,
+                    compact_schedule BOOLEAN NOT NULL DEFAULT TRUE,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+                    CHECK (send_hour BETWEEN 0 AND 23)
+                )
+            """)
+
+            cur.execute("""
+                CREATE INDEX IF NOT EXISTS idx_group_chats_registered_by
+                ON group_chats(registered_by)
             """)
             
             # Инициализируем таски по умолчанию (все включены)
@@ -153,6 +179,7 @@ def ensure_columns(cursor, table_name: str):
         "friends": "TEXT",
         "schedule_notifications": "BOOLEAN DEFAULT FALSE",
         "last_professor_fio": "TEXT",
+        "compact_schedule": "BOOLEAN NOT NULL DEFAULT TRUE",
     }
     
     # Добавляем недостающие столбцы

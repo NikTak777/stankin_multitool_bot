@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 from utils.logger import write_user_log
 from utils.database import check_users, get_user_info, check_users_in_7_days
-from utils.group_utils import load_groups
+from utils.database_utils.group_chats import get_registered_groups
 from utils.user_utils import is_user_accessible
 from utils.database_utils.friends import get_list_friends
 from utils.database_utils.task_management import get_task_status
@@ -50,7 +50,7 @@ async def check_birthdays():
         if birthdays_today:
             group_messages = {}  # {chat_id: [messages]}
 
-            groups = await load_groups()
+            groups = await asyncio.to_thread(get_registered_groups)
 
             for UserID in birthdays_today:
                 user_info = get_user_info(UserID)
@@ -140,7 +140,7 @@ async def check_birthdays():
         if upcoming_birthdays:
             group_messages = {}  # {chat_id: [messages]}
 
-            groups = await load_groups()
+            groups = await asyncio.to_thread(get_registered_groups)
 
             for UserID in upcoming_birthdays:
                 user_info = get_user_info(UserID)
