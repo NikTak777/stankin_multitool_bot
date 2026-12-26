@@ -8,7 +8,7 @@ from utils.database_utils.database_statistic import log_user_activity
 async def track_schedule_view(context: ScheduleContext) -> None:
     """Регистрирует успешный просмотр расписания."""
     metadata = {
-        "type": context.schedule_type.value,
+        "type": context.schedule_type.name.lower(),
         "date": context.target_date.isoformat(),
         "group": context.group,
         "subgroup": context.subgroup,

@@ -4,10 +4,10 @@ from datetime import date
 
 
 class ScheduleType(StrEnum):
-    PERSONAL = "personal"
-    FRIEND = "friend"
-    GROUP = "group"
-    PROFESSOR = "professor"
+    PERSONAL = "p"
+    FRIEND = "f"
+    GROUP = "g"
+    PROFESSOR = "t"
 
 
 @dataclass()
