@@ -31,8 +31,15 @@ PROFESSOR_PROMPT = (
     "(например <code>Иванов И.И</code>)."
 )
 
+SAVED_PROFESSOR_NOT_FOUND = (
+    "⚠️ Сохранённый преподаватель не найден "
+    "в расписании.\n\n"
+    + PROFESSOR_PROMPT
+)
 
 professor_router = Router()
+
+MAX_PROFESSORS = 25
 
 
 @professor_router.message(Command("professor", "prof", "pr"))
@@ -117,13 +124,27 @@ async def receive_professor_name(
 
     text = "👨‍🏫 Выберите преподавателя:"
 
-    if len(professors) > 25:
-        professors = professors[:25]
-        text += "\n\n⚠️ Показаны первые 25 совпадений."
+    total = len(professors)
+    show_refine = total > MAX_PROFESSORS
+
+    if show_refine:
+        professors = professors[:MAX_PROFESSORS]
+
+        text += (
+            f"\n\n⚠️ Найдено совпадений: <b>{total}</b>."
+            f"\nПоказаны первые {MAX_PROFESSORS}."
+            "\n\nЕсли нужного преподавателя нет в списке, "
+            "попробуйте уточнить запрос, например, "
+            "добавив инициалы."
+        )
 
     await msg.answer(
         text=text,
-        reply_markup=get_select_professor_keyboard(professors)
+        reply_markup=get_select_professor_keyboard(
+            professors_list=professors,
+            show_refine=show_refine
+        ),
+        parse_mode="HTML"
     )
 
     await state.set_state(
@@ -209,7 +230,8 @@ async def show_professor_schedule(
 
     error = await display_schedule(
         event=event,
-        context=context
+        context=context,
+        not_found_text=SAVED_PROFESSOR_NOT_FOUND if saved else None
     )
 
     if error == "not_found":
@@ -218,18 +240,6 @@ async def show_professor_schedule(
 
         await state.set_state(
             ScheduleState.entering_professor_name
-        )
-
-        message = (
-            event.message
-            if isinstance(event, CallbackQuery)
-            else event
-        )
-
-        await message.answer(
-            text=PROFESSOR_PROMPT,
-            parse_mode="HTML",
-            reply_markup=get_back_inline_keyboard("start")
         )
         return
 

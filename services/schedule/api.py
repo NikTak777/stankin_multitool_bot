@@ -125,7 +125,7 @@ async def _fetch_schedule(
         )
         return "timeout", []
 
-    except aiohttp.ClientError:
+    except aiohttp.ClientError as e:
         logger.error(
             "Ошибка подключения к API расписания. URL=%s, error=%s",
             url, e

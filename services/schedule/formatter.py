@@ -1,3 +1,4 @@
+import re
 from html import escape
 from .models import ScheduleContext, ScheduleType
 from typing import Any, List, Dict
@@ -15,7 +16,6 @@ SUBGROUPS = {
 }
 
 ERROR_MESSAGES = {
-    "not_found": "⚠️ Расписание не найдено.",
     "http_error": "⚠️ Ошибка сервера расписания.",
     "bad_json": "⚠️ Некорректный ответ сервера.",
     "connection": "⚠️ Не удалось подключиться к серверу.",
@@ -30,10 +30,7 @@ def format_schedule(
         lessons: list[dict]
 ) -> str:
     if error:
-        return ERROR_MESSAGES.get(
-            error,
-            "⚠️ Не удалось получить расписание."
-        )
+        return format_schedule_error(context, error)
 
     if context.schedule_type == ScheduleType.PROFESSOR:
         return format_professor_schedule(context, lessons)
@@ -75,7 +72,7 @@ def format_professor_schedule(
 ) -> str:
     """Формирует расписание преподавателя."""
 
-    professor = escape(context.professor_slug or "—")
+    professor = format_professor_name(context.professor_slug)
     target_date = context.target_date.strftime("%d.%m")
 
     header = (
@@ -175,3 +172,57 @@ def merge_parallel_lessons(
 
     out.sort(key=lambda x: x["time"]["start"])
     return out
+
+
+def format_schedule_error(context: ScheduleContext, error: str) -> str:
+    """Формирует сообщение об ошибке получения расписания."""
+
+    if error == "not_found":
+        group = escape(context.group or "—")
+
+        match context.schedule_type:
+
+            case ScheduleType.PERSONAL:
+                return (
+                    "⚠️ Расписание вашей группы "
+                    "пока недоступно."
+                )
+
+            case ScheduleType.FRIEND:
+                return (
+                    f"⚠️ Расписание группы вашего друга "
+                    f"<b>{group}</b> пока недоступно."
+                )
+
+            case ScheduleType.GROUP:
+                return (
+                    f"⚠️ Расписание группы "
+                    f"<b>{group}</b> не найдено."
+                )
+
+            case ScheduleType.PROFESSOR:
+                return (
+                    "❌ Преподаватель не найден.\n\n"
+                    "Попробуйте ввести ФИО ещё раз."
+                )
+
+    return ERROR_MESSAGES.get(
+        error,
+        "⚠️ Не удалось получить расписание."
+    )
+
+
+def format_professor_name(professor: str | None) -> str:
+    """Форматирует ФИО преподавателя для отображения."""
+
+    if not professor:
+        return "—"
+
+    name = professor.strip()
+    name = re.sub(r"_\d+$", "", name)
+    name = name.replace("_", " ")
+
+    if re.search(r"\s[А-ЯЁA-Z]\.\s*[А-ЯЁA-Z]$", name, re.I):
+        name += "."
+
+    return escape(name)
