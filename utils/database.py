@@ -416,3 +416,20 @@ def check_user_by_username(username: str) -> bool:
         result = cur.fetchone()
 
         return result is not None
+
+
+def get_schedule_notification_users() -> list[tuple]:
+    """Получает пользователей с включёнными уведомлениями."""
+
+    with get_db_connection() as con:
+        cur = con.cursor()
+
+        cur.execute("""
+            SELECT user_id, user_group, user_subgroup
+            FROM users
+            WHERE schedule_notifications IS TRUE
+              AND user_group IS NOT NULL
+              AND user_group <> ''
+        """)
+
+        return cur.fetchall()

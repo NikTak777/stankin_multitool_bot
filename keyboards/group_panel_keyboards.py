@@ -2,8 +2,6 @@
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from aiogram import types
 
-ALLOWED_HOURS = [18, 19, 20, 21, 22, 23, 0, 1, 2, 3, 4, 5, 6]  # окно 18:00–06:00
-
 
 def _fmt_hour(h: int) -> str:
     return f"{h:02d}:00"

@@ -1,9 +1,10 @@
+import asyncio
 from aiogram import types
 from aiogram.types import ChatMemberAdministrator, ChatMemberOwner
 from aiogram.exceptions import TelegramBadRequest
 
-from utils.group_utils import load_groups
 from utils.database import get_real_user_name
+from utils.database_utils.group_chats import get_group_by_admin
 
 from bot import bot
 
@@ -44,18 +45,9 @@ async def is_user_accessible(user_id: int) -> bool:
 
 
 async def is_user_group_admin(user_id: int) -> str | None:
-    """
-    Проверяет, является ли пользователь старостой (админом) группы.
-    Возвращает название группы, если он админ, иначе None.
-    """
-    groups = await load_groups()
-
-    user_group = next(
-        (group for group, data in groups.items() if data.get("registered_by") == user_id),
-        None
-    )
-
-    return user_group
+    """Возвращает группу, которой управляет пользователь."""
+    group = await asyncio.to_thread(get_group_by_admin, user_id)
+    return group["group_name"] if group else None
 
 
 def is_user_bot_admin(user: types.User) -> bool:

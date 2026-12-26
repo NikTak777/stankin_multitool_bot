@@ -101,6 +101,25 @@ def init_database():
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             """)
+
+            # Создание таблицы зарегистрированных групповых чатов
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS group_chats (
+                    chat_id BIGINT PRIMARY KEY,
+                    group_name TEXT NOT NULL UNIQUE,
+                    registered_by BIGINT NOT NULL,
+                    send_hour SMALLINT NOT NULL DEFAULT 20,
+                    compact_schedule BOOLEAN NOT NULL DEFAULT TRUE,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+                    CHECK (send_hour BETWEEN 0 AND 23)
+                )
+            """)
+
+            cur.execute("""
+                CREATE INDEX IF NOT EXISTS idx_group_chats_registered_by
+                ON group_chats(registered_by)
+            """)
             
             # Инициализируем таски по умолчанию (все включены)
             default_tasks = [

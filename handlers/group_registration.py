@@ -1,3 +1,4 @@
+import asyncio
 from aiogram import Router, types
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
@@ -5,10 +6,10 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CallbackQu
 
 from states.group_registration import GroupRegistration
 from utils.logger import write_user_log
-from utils.group_utils import load_groups, save_groups, get_group_name_by_id, is_valid_group_name
-from utils.database import add_user_to_db, check_user_exists
-from utils.group_utils import is_bot_admin, is_group_registered, is_group_file_exists
+from utils.group_utils import is_valid_group_name, is_bot_admin
 from utils.user_utils import is_admin
+from utils.database_utils.group_chats import get_group_chat, register_group_chat
+from services.group.api import check_group_schedule
 
 # Декораторы
 from decorators.group_only import group_only
@@ -32,22 +33,21 @@ async def initialization_bot_in_group(message: types.Message, state: FSMContext)
         await message.answer("❌ Бот должен быть администратором группы для работы с регистрацией!")
         return
 
-    groups_list = await load_groups()
-
     if not await is_admin(group_id, user_id):
         await message.answer("❌ Эта команда доступна только для администраторов группы!")
         return
 
     write_user_log(f"Админ {user_name} ({user_id}) группы {group_id} начал регистрацию")
 
-    if is_group_registered(group_id, groups_list):
-        group_name = get_group_name_by_id(group_id, groups_list)
+    group = await asyncio.to_thread(get_group_chat, group_id)
+
+    if group:
+        group_name = group["group_name"]
         await message.answer(f"✅ Эта группа уже зарегистрирована! Ваш номер — {group_name}")
         write_user_log(
             f"Админ {user_name} ({user_id}) закончил регистрацию. Группа {group_name} {group_id} уже зарегистрирована"
         )
-        if not await is_group_file_exists(group_name):
-            await message.answer("⚠️ Пока расписание вашей группы отсутствует в системе.")
+        await notify_schedule_availability(message, group_name)
         return
 
     await state.update_data(init_user_id=user_id)
@@ -89,23 +89,64 @@ async def process_group_name(message: types.Message, state: FSMContext):
     if user_id != user_data.get("init_user_id"):
         return
 
+    if not message.text:
+        await message.answer("Введите номер группы текстом.")
+        return
+
     group_name = message.text.strip()
-    groups = await load_groups()
 
     if not is_valid_group_name(group_name):
-        await message.answer("⚠️ Номер группы введён некорректно!\nФормат: XXX-00-00 (например, ИДБ-23-10).")
+        await message.answer(
+            "⚠️ Номер группы введён некорректно!\n"
+            "Формат: XXX-00-00 (например, ИДБ-23-10)."
+        )
         return
 
-    if group_name in groups:
-        await message.answer("❌ Такая группа уже зарегистрирована! Введите другой номер:")
+    registered = await asyncio.to_thread(
+        register_group_chat,
+        group_id,
+        group_name,
+        user_id
+    )
+
+    if not registered:
+        existing = await asyncio.to_thread(get_group_chat, group_id)
+
+        if existing:
+            await state.clear()
+            await message.answer(
+                "❌ Этот чат уже зарегистрирован."
+            )
+        else:
+            await message.answer(
+                "❌ Такая группа уже зарегистрирована! "
+                "Введите другой номер:"
+            )
         return
 
-    groups[group_name] = {"chat_id": group_id, "registered_by": user_id, "send_hour": 20}
-    await save_groups(groups)
-
-    await message.answer(f"✅ Группа {group_name} успешно зарегистрирована!")
-    write_user_log(f"Админ {message.from_user.full_name} ({user_id}) зарегистрировал группу {group_name} ({group_id})")
     await state.clear()
 
-    if not await is_group_file_exists(group_name):
-        await message.answer("⚠️ Пока расписание вашей группы отсутствует в системе.")
+    await message.answer(f"✅ Группа {group_name} успешно зарегистрирована!")
+
+    await notify_schedule_availability(message, group_name)
+
+
+async def notify_schedule_availability(
+        message: types.Message,
+        group_name: str
+) -> None:
+    """Предупреждает о недоступности расписания группы."""
+
+    available = await check_group_schedule(group_name)
+
+    if available is False:
+        await message.answer(
+            "⚠️ Пока расписание вашей группы "
+            "отсутствует в системе."
+        )
+
+    elif available is None:
+        await message.answer(
+            "⚠️ Не удалось проверить доступность "
+            "расписания вашей группы."
+        )
