@@ -179,10 +179,15 @@ def format_lesson(
     if compact:
         subgroup_info = f", подгруппа {subgroup}" if subgroup else ""
 
+        if is_professor:
+            time = f"⏰ <b>{time_start} — {time_end}, ауд. {classroom}</b>"
+        else:
+            info += f", ауд. {classroom}"
+
         return (
             f"{time}{subgroup_info}\n"
             f" {title} ({lesson_type})\n"
-            f" {info}, ауд. {classroom}"
+            f" {info}"
         )
 
     subgroup_info = f" • Подгруппа {subgroup}" if subgroup else ""
