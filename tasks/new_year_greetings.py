@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 from utils.logger import write_user_log
 from utils.database import get_all_user_ids, get_user_info
-from utils.group_utils import load_groups
+from utils.database_utils.group_chats import get_registered_groups
 from utils.user_utils import is_user_accessible
 from utils.database_utils.task_management import get_task_status
 
@@ -59,7 +59,7 @@ async def check_new_year():
 
             # Отправляем поздравления всем пользователям
             all_user_ids = get_all_user_ids()
-            groups = await load_groups()
+            groups = await asyncio.to_thread(get_registered_groups)
             
             # Отправка личных сообщений всем пользователям
             for user_id_str in all_user_ids:

@@ -1,10 +1,11 @@
 from aiogram import types, Router
 from aiogram.fsm.context import FSMContext
+
 from utils.logger import write_user_log
 from utils.user_utils import get_user_name
 from utils.database import toggle_schedule_notifications, get_user_info, get_schedule_notifications_status
 from keyboards.edit_profile import get_edit_profile_inline_keyboard
-
+from services.schedule.preferences import switch_schedule_format
 from decorators.sync_username import sync_username
 
 router = Router()
@@ -69,3 +70,24 @@ async def toggle_schedule_notifications_handler(callback: types.CallbackQuery, s
         )
     except Exception as e:
         write_user_log(f"Ошибка при обновлении сообщения: {e}")
+
+
+@router.callback_query(lambda c: c.data == "toggle_schedule_format")
+@sync_username
+async def toggle_schedule_format_handler(
+        callback: types.CallbackQuery
+):
+    """Переключает формат отображения расписания."""
+    user_id = callback.from_user.id
+
+    compact = await switch_schedule_format(user_id)
+
+    format_name = "Компактный" if compact else "Подробный"
+
+    await callback.answer(
+        f"Вид расписания: {format_name}"
+    )
+
+    await callback.message.edit_reply_markup(
+        reply_markup=get_edit_profile_inline_keyboard(user_id)
+    )

@@ -1,3 +1,4 @@
+import asyncio
 from aiogram import types, Bot, Router, F
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
@@ -11,14 +12,14 @@ from aiogram.utils.keyboard import ReplyKeyboardBuilder, InlineKeyboardMarkup, I
 from aiogram.filters.state import StateFilter
 from aiogram.exceptions import TelegramBadRequest
 
-
-from utils.group_utils import load_groups, save_groups
 from handlers.start_menu import send_start_menu
 from utils.user_utils import get_user_name, is_user_group_admin
 from utils.logger import write_user_log
 from utils.database import get_users_by_group, get_approval_status, toggle_user_approval, update_real_user_name, get_real_user_name
-from keyboards.group_panel_keyboards import get_edit_send_time_keyboard, ALLOWED_HOURS, _fmt_hour
+from utils.database_utils.group_chats import get_group_by_admin, update_group_send_hour, delete_group_chat
+from keyboards.group_panel_keyboards import get_edit_send_time_keyboard, _fmt_hour
 from states.group_panel_states import SendTimeState
+from services.notifications.daily_schedule import ALLOWED_HOURS, DEFAULT_HOUR, SEND_TIME_WINDOW
 
 # Декораторы
 from decorators.private_only import private_only
@@ -75,10 +76,7 @@ async def send_admin_panel(
             await bot.send_message(chat_id, "❌ У вас нет доступа к панели управления, так как вы не зарегистрированы как староста.")
         return
 
-    groups = await load_groups()
-
-    # Проверяем, является ли пользователь старостой
-    user_group = next((group for group, data in groups.items() if data["registered_by"] == user_id), None)
+    user_group = await is_user_group_admin(user_id)
 
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="✏️ Редактировать группу", callback_data="edit_group")],
@@ -147,9 +145,7 @@ def get_edit_keyboard(student_id: int):
 @router.callback_query(lambda c: c.data == "edit_group")
 async def handle_edit_group(callback: types.CallbackQuery, state: FSMContext):
     user_id = callback.from_user.id
-    groups = await load_groups()
-
-    user_group = next((g for g, d in groups.items() if d["registered_by"] == user_id), None)
+    user_group = await is_user_group_admin(user_id)
     if not user_group:
         await callback.answer("❌ Доступ запрещён", show_alert=True)
         return
@@ -373,8 +369,7 @@ async def handle_cancel(callback: types.CallbackQuery, state: FSMContext):
             "✅ Редактирование группы успешно завершено",
             reply_markup=None
         )
-        groups = await load_groups()
-        user_group = next((group for group, data in groups.items() if data["registered_by"] == callback.from_user.id), None)
+        user_group = await is_user_group_admin(callback.from_user.id)
         msg = f"Админ {callback.from_user.full_name} ({callback.from_user.id}) закрыл панель управления группой {user_group}"
         write_user_log(msg)
     except TelegramBadRequest:
@@ -393,9 +388,7 @@ class DeleteGroupState(StatesGroup):
 async def delete_group(callback: types.CallbackQuery, state: FSMContext):
     """Запрос на подтверждение удаления группы"""
     user_id = callback.from_user.id
-    groups_data = await load_groups()
-
-    user_group = next((group for group, data in groups_data.items() if data["registered_by"] == user_id), None)
+    user_group = await is_user_group_admin(user_id)
 
     if not user_group:
         await callback.answer("❌ У вас нет доступа.", show_alert=True)
@@ -423,17 +416,20 @@ async def confirm_delete_group(message: types.Message, state: FSMContext):
         await state.clear()
         return
 
-    groups_data = await load_groups()
-    if group_to_delete in groups_data:
-        del groups_data[group_to_delete]
-        await save_groups(groups_data)
-        await message.answer(f"✅ Группа {group_to_delete} удалена из системы.")
+    deleted = await asyncio.to_thread(
+        delete_group_chat,
+        group_to_delete,
+        message.from_user.id
+    )
 
-        msg = f"Админ {message.from_user.full_name} ({message.from_user.id}) удалил из системы группу {group_to_delete}"
-        write_user_log(msg)
-
+    if deleted:
+        await message.answer(
+            f"✅ Группа {group_to_delete} удалена из системы."
+        )
     else:
-        await message.answer("❌ Ошибка: группа не найдена.")
+        await message.answer(
+            "❌ Группа не найдена или отсутствует доступ."
+        )
 
     await state.clear()
 
@@ -450,17 +446,17 @@ def _next_allowed_hour(curr: int, delta: int) -> int:
 @router.callback_query(F.data == "edit_send_time")
 async def handle_edit_send_time(callback: types.CallbackQuery, state: FSMContext):
     user_id = callback.from_user.id
-    groups = await load_groups()
-    # находим группу старосты
-    user_group = next((g for g, d in groups.items() if d.get("registered_by") == user_id), None)
-    if not user_group:
+    group = await asyncio.to_thread(get_group_by_admin, user_id)
+
+    if not group:
         await callback.answer("❌ Доступ запрещён", show_alert=True)
         return
 
-    # берём текущий час, по умолчанию 20
-    current_hour = int(groups[user_group].get("send_hour", 20))
+    user_group = group["group_name"]
+    current_hour = group["send_hour"]
+
     if current_hour not in ALLOWED_HOURS:
-        current_hour = 20
+        current_hour = DEFAULT_HOUR
 
     await state.set_state(SendTimeState.editing)
     await state.update_data(user_group=user_group, hour=current_hour)
@@ -469,7 +465,7 @@ async def handle_edit_send_time(callback: types.CallbackQuery, state: FSMContext
         await callback.message.edit_text(
             text=(
                 "⏰ Время отправки расписания для вашей группы.\n"
-                "Доступны только часы из окна 20:00–08:00.\n\n"
+                f"Доступное время отправки: {SEND_TIME_WINDOW}.\n\n"
                 f"Текущее время: {_fmt_hour(current_hour)}"
             ),
             reply_markup=get_edit_send_time_keyboard(current_hour)
@@ -482,7 +478,7 @@ async def handle_edit_send_time(callback: types.CallbackQuery, state: FSMContext
 @router.callback_query(SendTimeState.editing, F.data.in_(["send_time_left", "send_time_right"]))
 async def change_send_time(callback: types.CallbackQuery, state: FSMContext):
     data = await state.get_data()
-    hour = int(data.get("hour", 20))
+    hour = int(data.get("hour", DEFAULT_HOUR))
     delta = -1 if callback.data == "send_time_left" else +1
     new_hour = _next_allowed_hour(hour, delta)
     await state.update_data(hour=new_hour)
@@ -491,7 +487,7 @@ async def change_send_time(callback: types.CallbackQuery, state: FSMContext):
         await callback.message.edit_text(
             text=(
                 "⏰ Время отправки расписания для вашей группы.\n"
-                "Доступны только часы из окна 20:00–08:00.\n\n"
+                f"Доступное время отправки: {SEND_TIME_WINDOW}.\n\n"
                 f"Текущее время: {_fmt_hour(new_hour)}"
             ),
             reply_markup=get_edit_send_time_keyboard(new_hour)
@@ -505,16 +501,22 @@ async def change_send_time(callback: types.CallbackQuery, state: FSMContext):
 async def save_send_time(callback: types.CallbackQuery, state: FSMContext):
     data = await state.get_data()
     user_group = data.get("user_group")
-    new_hour = int(data.get("hour", 20))
+    new_hour = int(data.get("hour", DEFAULT_HOUR))
 
-    groups = await load_groups()
-    if user_group not in groups:
-        await callback.answer("❌ Группа не найдена", show_alert=True)
+    updated = await asyncio.to_thread(
+        update_group_send_hour,
+        user_group,
+        callback.from_user.id,
+        new_hour
+    )
+
+    if not updated:
+        await callback.answer(
+            "❌ Группа не найдена или отсутствует доступ.",
+            show_alert=True
+        )
         await state.clear()
         return
-
-    groups[user_group]["send_hour"] = new_hour
-    await save_groups(groups)  # не забудь импорт: from utils.group_utils import save_groups
 
     write_user_log(
         f"Админ {callback.from_user.full_name} ({callback.from_user.id}) "

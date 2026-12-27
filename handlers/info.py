@@ -52,7 +52,9 @@ async def process_user_info(user, message_obj, is_callback=False):
         formatted_date = "Отсутствует"
     else:
         formatted_date = format_date(user_day, user_month, user_year)
-    
+
+    schedule_format = "Компактный" if user_info.get("compact_schedule", True) else "Подробный"
+
     # Получаем статус рассылки расписания
     schedule_notifications = user_info.get("schedule_notifications", 0)
     schedule_status = "Вкл." if schedule_notifications else "Выкл."
@@ -65,6 +67,7 @@ async def process_user_info(user, message_obj, is_callback=False):
         f"🎁 Вишлист: {user_wishlist}\n"
         f"🏫 Группа: {user_group}\n"
         f"📚 Подгруппа: {user_subgroup}\n"
+        f"📅 Вид расписания: {schedule_format}\n"
         f"📬 Рассылка расписания: {schedule_status}"
     )
     if is_callback:
